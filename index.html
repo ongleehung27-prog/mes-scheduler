@@ -318,7 +318,7 @@ svg text{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
 
 <section class="panel">
   <div class="panel-head">
-    <h2><span class="step-badge">3</span> 排程甘特图 · 设备视角 <span class="hint">点击任意色块高亮整张 ERP 工单 · 悬停看片号 (-01..-05) 详情</span></h2>
+    <h2><span class="step-badge">3</span> 排程甘特图 · 工单与工序进度 <span class="hint">每行一片（-01..-05）· 按产品 Process Flow 顺序排程 · 点击高亮整张 ERP 工单</span></h2>
     <label class="f" style="flex-direction:row;align-items:center;gap:8px">
       <span>缩放</span>
       <input type="range" id="zoom" min="8" max="72" step="2" value="28" style="width:140px">
@@ -479,8 +479,8 @@ function simulate(jobs,caps,rule){
   for(n=0;n<st.length;n++){
     if(!st[n].done)left++;
     for(k=0;k<st[n].j.route.length;k++){
-      var eq0=st[n].j.route[k].e;
-      if(!slots[eq0]){slots[eq0]=[0];busy[eq0]=0;caps[eq0]=1;}
+      var eq0=st[n].j.route[k].e||st[n].j.route[k].p;
+      if(!slots[eq0]){slots[eq0]=[0,0,0,0,0];busy[eq0]=0;caps[eq0]=5;}
     }
   }
   var rf=RULES[rule]||RULES.edd, guard=0;
@@ -488,7 +488,7 @@ function simulate(jobs,caps,rule){
     var cand={};
     for(n=0;n<st.length;n++){
       var s=st[n]; if(s.done)continue;
-      var e=s.j.route[s.step].e;
+      var e=s.j.route[s.step].e||s.j.route[s.step].p;
       if(cand[e]===undefined||s.ready<cand[e])cand[e]=s.ready;
     }
     var bestE=null, bestT=Infinity;
@@ -500,7 +500,7 @@ function simulate(jobs,caps,rule){
     var pick=null, pv=null;
     for(n=0;n<st.length;n++){
       var c=st[n];
-      if(c.done||c.j.route[c.step].e!==bestE||c.ready>bestT)continue;
+      if(c.done||(c.j.route[c.step].e||c.j.route[c.step].p)!==bestE||c.ready>bestT)continue;
       var v=rf(c);
       if(pick===null||cmpArr(v,pv)<0){pick=c;pv=v;}
     }
@@ -725,21 +725,19 @@ function renderRoute(){
     return "<span class='flow-step'><b>"+(i+1)+"</b>"+esc(s.p)+"</span>";
   }).join("<span class='flow-arrow'>→</span>") || "<span class='hint'>暂无工序，请点击下方添加</span>";
 
-  var opts=M.equipment.map(function(e){return e.id});
-  var h="<tr><th class='num'>#</th><th>工序名称</th><th>设备</th><th class='num'>耗时(分)</th><th class='num'>等待(分)</th><th></th></tr>";
+  var h="<tr><th class='num'>#</th><th>工序名称</th><th class='num'>耗时(分)</th><th class='num'>等待(分)</th><th></th></tr>";
   p.route.forEach(function(s,i){
     h+="<tr><td class='num'>"+(i+1)+"</td>"+
-      "<td><input type='text' data-r='"+i+"' data-f='p' value='"+esc(s.p)+"' style='width:140px'></td>"+
-      "<td><select data-r='"+i+"' data-f='e' style='max-width:145px'>"+opts.map(function(o){return "<option value='"+o+"'"+(o===s.e?" selected":"")+">"+esc(eqName(o))+"</option>"}).join("")+"</select></td>"+
-      "<td class='num'><input type='number' min='1' step='1' data-r='"+i+"' data-f='m' value='"+Math.round(s.m)+"' style='width:58px'></td>"+
-      "<td class='num'><input type='number' min='0' step='5' data-r='"+i+"' data-f='h' value='"+Math.round(s.h===undefined?30:s.h)+"' style='width:58px'></td>"+
+      "<td><input type='text' data-r='"+i+"' data-f='p' value='"+esc(s.p)+"' style='width:185px'></td>"+
+      "<td class='num'><input type='number' min='1' step='1' data-r='"+i+"' data-f='m' value='"+Math.round(s.m)+"' style='width:64px'></td>"+
+      "<td class='num'><input type='number' min='0' step='5' data-r='"+i+"' data-f='h' value='"+Math.round(s.h===undefined?30:s.h)+"' style='width:64px'></td>"+
       "<td><button class='btn sm' type='button' data-rdel='"+i+"'>✕</button></td></tr>";
   });
   $("routeTable").innerHTML=h;
   $("routeTable").querySelectorAll("[data-r]").forEach(function(el){
     el.addEventListener("change",function(){
       var s=p.route[+el.getAttribute("data-r")], f=el.getAttribute("data-f");
-      s[f]=(f==="p"||f==="e")?el.value:Math.max(f==="m"?1:0,+el.value||0);
+      s[f]=(f==="p")?el.value:Math.max(f==="m"?1:0,+el.value||0);
       renderRoute(); update();
     });
   });
@@ -760,13 +758,13 @@ function renderKpis(r){
   r.st.forEach(function(s){if(!byErp[s.j.erp])byErp[s.j.erp]=[];byErp[s.j.erp].push(s)});
   var erpKeys=Object.keys(byErp), lateErps=0;
   erpKeys.forEach(function(k){if(byErp[k].some(function(s){return s.late}))lateErps++});
-  var bn="",bu=-1;Object.keys(r.util).forEach(function(e){if(r.util[e]>bu){bu=r.util[e];bn=e}});
   var touchAvg=sum(r.st.map(function(s){return sum(s.j.route.slice(s.j.startStep||0).map(function(x){return x.m||0}))}))/60/Math.max(1,r.st.length);
+  var touchPct=Math.round(touchAvg/Math.max(r.avgLead/60,1e-9)*100);
   var items=[
     ["全部完工时间",fmt(r.makespan),"","共 "+r.count+" 片 · 跨度 "+f1((r.makespan-r.first)/60/24)+" 天"],
     ["ERP 工单准时",(erpKeys.length-lateErps)+" / "+erpKeys.length,"单",lateErps?lateErps+" 张 ERP 工单延误":"全部按时交付",lateErps?"bad":"good"],
-    ["平均单件周期",f1(r.avgLead/60),"h","其中纯加工 "+f1(touchAvg)+" h"],
-    ["最忙设备 (瓶颈)",eqName(bn),"","利用率 "+Math.round(bu*100)+"%"]
+    ["平均单件周期",f1(r.avgLead/60),"h","其中纯加工 "+f1(touchAvg)+" h ("+touchPct+"%)"],
+    ["排程产品与工序",M.products.length+" 种","产品","当前选中路线共 "+M.products[S.prodIdx].route.length+" 步"]
   ];
   $("kpis").innerHTML=items.map(function(x){
     var cls=x[4]==="bad"?" style='color:var(--bad)'":x[4]==="good"?" style='color:var(--good)'":"";
@@ -785,24 +783,21 @@ function showTip(ev,text){
 }
 function hideTip(){tip.style.display="none"}
 
-var LANE=14,GAP=18;
+var ROW_H=34;
 function renderGantt(r){
   var lab=$("glab"),sc=$("gsc");
   if(!r){lab.innerHTML="";sc.innerHTML="<p class='hint' style='padding:16px'>暂无排程数据</p>";return}
   var pph=+$("zoom").value,pxm=pph/60;
   var t1=Math.floor(r.first/1440)*1440,t2=Math.ceil(r.makespan/1440)*1440+1440;
-  var W=(t2-t1)*pxm+16,y=36,lanesY={},labs="";
-  var ids=M.equipment.map(function(e){return e.id});
-  Object.keys(r.util).forEach(function(e){if(ids.indexOf(e)<0)ids.push(e)});
-  var cp=caps();
-  ids.forEach(function(e){
-    var n=Math.max(1,cp[e]||1);lanesY[e]={y:y,n:n};
-    labs+="<line x1='0' x2='160' y1='"+(y-6)+"' y2='"+(y-6)+"' stroke='var(--grid)'/>"+
-          "<text x='8' y='"+(y+10)+"' style='fill:var(--ink);font-size:11.5px;font-weight:600'>"+esc(eqName(e))+"</text>"+
-          "<text x='8' y='"+(y+23)+"' style='fill:var(--muted);font-size:10.5px'>并行 ×"+n+" · "+Math.round((r.util[e]||0)*100)+"%</text>";
-    y+=n*LANE+GAP;
+  var W=(t2-t1)*pxm+16,y=34,labs="";
+  r.st.forEach(function(j,idx){
+    var ry=y+idx*ROW_H, ci=prodIndex(j.j.product)%COLORS.length;
+    labs+="<line x1='0' x2='160' y1='"+ry+"' y2='"+ry+"' stroke='var(--grid)'/>"+
+          "<circle cx='10' cy='"+(ry+11)+"' r='3.5' fill='"+COLORS[ci]+"'/>"+
+          "<text x='18' y='"+(ry+14)+"' style='fill:var(--ink);font-size:11px;font-weight:600'>"+esc(j.j.wo)+"</text>"+
+          "<text x='18' y='"+(ry+27)+"' style='fill:var(--muted);font-size:10px'>"+esc(j.j.product)+" · "+fmt(j.comp).slice(0,11)+"</text>";
   });
-  var H=y;
+  var H=y+r.st.length*ROW_H+8;
   lab.innerHTML="<svg width='160' height='"+H+"'>"+labs+"</svg>";
   var s="<svg width='"+W+"' height='"+H+"'>"+
         "<defs><pattern id='hatch' width='6' height='6' patternTransform='rotate(45)' patternUnits='userSpaceOnUse'><line x1='0' y1='0' x2='0' y2='6' stroke='var(--axis)' stroke-width='1.5' opacity='.35'/></pattern></defs>";
@@ -824,13 +819,18 @@ function renderGantt(r){
     }
     s+="<line x1='"+x0+"' x2='"+x0+"' y1='0' y2='"+H+"' stroke='var(--axis)'/><text x='"+(x0+4)+"' y='13' style='fill:var(--ink2);font-weight:600'>"+fmt(d*1440).slice(0,5)+" 周"+wdays[dow]+"</text>";
   }
-  Object.keys(lanesY).forEach(function(e){s+="<line x1='0' x2='"+W+"' y1='"+(lanesY[e].y-6)+"' y2='"+(lanesY[e].y-6)+"' stroke='var(--grid)'/>"});
-  r.st.forEach(function(j){
-    var ci=prodIndex(j.j.product)%COLORS.length;
+  r.st.forEach(function(j,idx){
+    var ry=y+idx*ROW_H;
+    s+="<line x1='0' x2='"+W+"' y1='"+ry+"' y2='"+ry+"' stroke='var(--grid)'/>";
+    var totSteps=j.j.route.length;
     j.segs.forEach(function(g){
-      var L=lanesY[g.e];if(!L)return;
-      var tipTxt="ERP: "+j.j.erp+"\n片号: "+j.j.wo+" ("+j.j.product+")\n工序 "+(g.step+1)+": "+g.p+"\n设备: "+eqName(g.e)+"\n时间: "+fmt(g.s)+" → "+fmt(g.t)+" ("+Math.round(g.t-g.s)+" 分钟)";
-      s+="<rect class='segbar' data-erp='"+esc(j.j.erp)+"' data-wo='"+esc(j.j.wo)+"' data-tip='"+esc(tipTxt)+"' x='"+(g.s-t1)*pxm+"' y='"+(L.y+g.lane*LANE+1)+"' width='"+Math.max(2.5,(g.t-g.s)*pxm)+"' height='"+(LANE-2)+"' rx='2' fill='"+COLORS[ci]+"'/>";
+      var bx=(g.s-t1)*pxm, bw=Math.max(3,(g.t-g.s)*pxm), by=ry+7, bh=ROW_H-14;
+      var col=COLORS[g.step%COLORS.length];
+      var tipTxt="ERP: "+j.j.erp+"\n片号: "+j.j.wo+" ("+j.j.product+")\n工序 "+(g.step+1)+"/"+totSteps+": "+g.p+"\n时间: "+fmt(g.s)+" → "+fmt(g.t)+" ("+Math.round(g.t-g.s)+" 分钟)";
+      s+="<rect class='segbar' data-erp='"+esc(j.j.erp)+"' data-wo='"+esc(j.j.wo)+"' data-tip='"+esc(tipTxt)+"' x='"+bx+"' y='"+by+"' width='"+bw+"' height='"+bh+"' rx='3' fill='"+col+"'/>";
+      if(bw>=42){
+        s+="<text x='"+(bx+4)+"' y='"+(by+13)+"' style='fill:#fff;font-size:10px;pointer-events:none'>"+(g.step+1)+"."+esc(g.p.slice(0,Math.floor((bw-14)/7)))+"</text>";
+      }
     });
   });
   sc.innerHTML=s+"</svg>";
@@ -844,7 +844,7 @@ function renderGantt(r){
     el.addEventListener("mousemove",function(ev){showTip(ev,el.getAttribute("data-tip"))});
     el.addEventListener("mouseleave",hideTip);
   });
-  $("legend").innerHTML=M.products.map(function(p,i){return "<span><i class='pdot' style='background:"+COLORS[i%COLORS.length]+"'></i>"+esc(p.name)+"</span>"}).join("");
+  $("legend").innerHTML="<span>色块按各产品 <b>Process Flow</b> 工序顺序着色（第 1 步 → 最后一步） · 灰斜纹为非工作时间</span>";
   markSel();
 }
 
