@@ -1,0 +1,520 @@
+<title>工序排程模拟器</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{--bg:#f6f5f1;--panel:#fff;--fg:#1d2327;--muted:#66717a;--line:#dcdad2;--accent:#0b6e6e;--accent-fg:#fff;--bad:#c0392b;--good:#2e7d4f;--closed:rgba(120,120,120,.13);
+--c0:#2b7a78;--c1:#d9822b;--c2:#5b6fd6;--c3:#b5446e;--c4:#7a9a2e;--c5:#8a6d3b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14181b;--panel:#1c2226;--fg:#e6e9eb;--muted:#93a0a8;--line:#2e373d;--accent:#4fc0bb;--accent-fg:#06201f;--bad:#ff7a6b;--good:#6fcf97;--closed:rgba(255,255,255,.06);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14181b;--panel:#1c2226;--fg:#e6e9eb;--muted:#93a0a8;--line:#2e373d;--accent:#4fc0bb;--accent-fg:#06201f;--bad:#ff7a6b;--good:#6fcf97;--closed:rgba(255,255,255,.06);color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:14px/1.45 Inter,"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1280px;margin:0 auto}
+h1{font-size:22px;margin:0 0 2px;letter-spacing:.2px}
+h2{font-size:15px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--muted)}
+.chip b{color:var(--fg)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);min-width:0}
+input,select,button{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 8px;min-width:0}
+input[type=number]{width:100%}
+input[type=range]{padding:0}
+button{cursor:pointer;background:var(--panel)}
+button.pri{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+button:hover{border-color:var(--accent)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.kpi .v{font-size:22px;font-weight:600}
+.kpi .l{font-size:12px;color:var(--muted)}
+.scroll{overflow-x:auto;max-width:100%}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:500;font-size:12px;position:sticky;top:0;background:var(--panel)}
+td input,td select{padding:2px 4px;width:90px}
+.late{color:var(--bad);font-weight:600}.ok{color:var(--good)}
+.best{background:color-mix(in srgb,var(--accent) 16%,transparent);font-weight:600}
+.gwrap{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
+.glab{flex:none;width:150px;border-right:1px solid var(--line);background:var(--panel)}
+.gscroll{overflow-x:auto;flex:1;min-width:0}
+svg text{fill:var(--muted);font-size:10px}
+.seg{cursor:pointer;stroke:var(--panel);stroke-width:.5}
+.dim{opacity:.18}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;margin:8px 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.note{font-size:12px;color:var(--muted)}
+.warn{color:var(--bad);font-size:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.bar{height:6px;background:var(--line);border-radius:3px;min-width:60px}.bar>i{display:block;height:6px;border-radius:3px;background:var(--accent)}
+.tag{font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 5px;color:var(--muted)}
+@media(max-width:640px){.glab{width:96px}}
+</style>
+
+<div class="wrap">
+<h1>工序排程模拟器 <span style="font-weight:400;color:var(--muted)">Process Scheduling Simulator</span></h1>
+<p class="sub">按不同产品、不同工序、共用设备来模拟工单排序 · Orders flow through each product's own process route on shared equipment.</p>
+<div class="chips" id="chips"></div>
+
+<div class="card">
+ <h2>1 · 设置 Settings</h2>
+ <div class="grid">
+  <label class="f">排序规则 Dispatch rule<select id="rule"></select></label>
+  <label class="f">开始日期 Start date<input type="date" id="start"></label>
+  <label class="f">工作日 Working days<select id="days"><option value="5">周一至周五 Mon–Fri</option><option value="6">周一至周六 Mon–Sat</option><option value="7">每天 Every day</option></select></label>
+  <label class="f">开工 / 收工 Open–close (h)<span class="row"><input type="number" id="openH" min="0" max="23" value="7" style="width:70px"><input type="number" id="closeH" min="1" max="24" value="23" style="width:70px"></span></label>
+  <label class="f">工序时间 Step time<select id="p90"><option value="0">中位数 Median</option><option value="1">P90（偏慢 slower）</option></select></label>
+  <label class="f">时间系数 Time factor <span id="tfv">1.0</span><input type="range" id="tf" min="0.5" max="2" step="0.05" value="1"></label>
+  <label class="f">工序间等待系数 Wait factor <span id="hfv">1.2</span><input type="range" id="hf" min="0" max="2" step="0.1" value="1.2"></label>
+  <label class="f">交期宽限 Due slack (days)<input type="number" id="slack" min="0" max="60" value="7"></label>
+ </div>
+ <p class="note" id="calnote" style="margin:10px 0 0"></p>
+</div>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="card">
+ <h2>2 · 甘特图 Gantt (按设备 by equipment)</h2>
+ <div class="row" style="margin-bottom:8px"><label class="f" style="width:200px">缩放 Zoom<input type="range" id="zoom" min="1" max="24" step="0.5" value="8"></label><span class="note">点击色块高亮该工单 Click a bar to follow one order · 灰色=停工时间 grey = closed</span></div>
+ <div class="gwrap"><div class="glab" id="glab"></div><div class="gscroll" id="gsc"></div></div>
+ <div class="legend" id="legend"></div>
+ <div id="seldetail" class="note"></div>
+</div>
+
+<div class="card">
+ <h2>3 · 规则对比 Rule comparison</h2>
+ <div class="scroll"><table id="cmp"></table></div>
+ <p class="note" id="cmpnote"></p>
+</div>
+
+<div class="card">
+ <h2>4 · 突发情况 Disruptions</h2>
+ <div class="row">
+  <label class="f">设备停机 Downtime<select id="dEq"></select></label>
+  <label class="f">第几天 Day #<input type="number" id="dDay" min="0" max="60" value="2" style="width:80px"></label>
+  <label class="f">几点 Hour<input type="number" id="dHr" min="0" max="23" value="8" style="width:80px"></label>
+  <label class="f">时长 Hours<input type="number" id="dLen" min="0" max="240" value="24" style="width:80px"></label>
+  <button id="dGo">应用停机 Apply</button><button id="dClr">取消 Clear</button>
+ </div>
+ <div class="row" style="margin-top:10px">
+  <label class="f">加急单产品 Rush order product<select id="rProd"></select></label>
+  <label class="f">第几天下达 Release day #<input type="number" id="rDay" min="0" max="60" value="3" style="width:80px"></label>
+  <button id="rGo">加入加急单 Add rush order</button>
+ </div>
+ <p class="note" id="dnote"></p>
+</div>
+
+<div class="card">
+ <h2>5 · 工单 Orders <span class="tag" id="srctag"></span></h2>
+ <div class="row" style="margin-bottom:8px">
+  <label class="f">导入 MES 数据 Import schedule_input.csv<input type="file" id="csv" accept=".csv"></label>
+  <button id="sample">恢复示例数据 Reset sample</button>
+ </div>
+ <p class="warn" id="csvwarn"></p>
+ <div class="scroll" style="max-height:420px"><table id="orders"></table></div>
+</div>
+
+<div class="card">
+ <h2>6 · 工艺路线 Process routes <span class="note">(可修改分钟数 edit minutes)</span></h2>
+ <div class="row" style="margin-bottom:8px"><label class="f">产品 Product<select id="rtProd"></select></label><button id="rtReset">恢复默认 Restore defaults</button></div>
+ <div class="scroll"><table id="route"></table></div>
+</div>
+
+<div class="card">
+ <h2>7 · 设备 Equipment <span class="note">(并行容量 = 一次可同时加工的工单数 batch slots)</span></h2>
+ <div class="scroll"><table id="eqt"></table></div>
+</div>
+</div>
+
+<script>
+var M = {"source":"MES process-step export, 2026-11-02 to 2026-11-27","totals":{"workOrders":196,"steps":2057,"products":6,"equipment":11},"equipment":[{"id":"EQ-0007","name":"清洗 Clean","cap":6,"processes":["Post P1 clean"],"busyH":10.5},{"id":"EQ-0010","name":"激光 Laser (P1/P3P4)","cap":1,"processes":["P1 Laser","P1.5 Laser","P3+P4  laser scribing"],"busyH":42.5},{"id":"EQ-0012","name":"蒸发 Evaporation","cap":5,"processes":["AG-Ebeam","AG-Ebeam (二次)","C60--evaporation","PVK--蒸发设备制备"],"busyH":123.4},{"id":"EQ-0013","name":"PVD 溅射 PVD","cap":5,"processes":["ITO--PVD","Ni --- PVD","NiO2"],"busyH":56.4},{"id":"EQ-0014","name":"ALD 原子层沉积","cap":5,"processes":["SnO2-ALD制备"],"busyH":76.0},{"id":"EQ-0026","name":"P2 激光 P2 Laser","cap":1,"processes":["P2激光划线"],"busyH":42.2},{"id":"EQ-0027","name":"激光切片 Slicing","cap":1,"processes":["Laser slicing - cutting into small pieces"],"busyH":0.9},{"id":"EQ-0028","name":"EL/PL 检测","cap":1,"processes":["EL/PL - 4 ( 灵活测试)","EL/PL -3 ( After ALD)","EL/PL在线质量检测 --1"],"busyH":0.1},{"id":"EQ-0060","name":"超声波喷涂 Spray","cap":5,"processes":["超声波喷涂 Ultrasonic Spraying Process"],"busyH":49.1},{"id":"EQ-0062","name":"静电喷涂 E-spray","cap":2,"processes":["PVK--静电喷涂"],"busyH":53.6},{"id":"LAM","name":"合片/层压 Lamination","cap":5,"processes":["合片封装 + 层压机合片 (300)"],"busyH":11.7}],"products":[{"name":"210*105 mm","samples":100,"route":[{"p":"P1 Laser","e":"EQ-0010","m":6.1,"m90":9.2,"h":104.0},{"p":"Post P1 clean","e":"EQ-0007","m":15.1,"m90":26.5,"h":515.0},{"p":"NiO2","e":"EQ-0013","m":38.4,"m90":42.2,"h":64.0},{"p":"超声波喷涂 Ultrasonic Spraying Process","e":"EQ-0060","m":11.1,"m90":82.3,"h":131.0},{"p":"PVK--蒸发设备制备","e":"EQ-0012","m":131.3,"m90":226.2,"h":466.0},{"p":"C60--evaporation","e":"EQ-0012","m":46.6,"m90":55.2,"h":244.0},{"p":"SnO2-ALD制备","e":"EQ-0014","m":109.6,"m90":117.1,"h":13.0},{"p":"P2激光划线","e":"EQ-0026","m":15.6,"m90":17.4,"h":49.0},{"p":"ITO--PVD","e":"EQ-0013","m":29.1,"m90":38.2,"h":92.0},{"p":"Ni --- PVD","e":"EQ-0013","m":16.0,"m90":35.5,"h":0.0},{"p":"P3+P4  laser scribing","e":"EQ-0010","m":8.5,"m90":11.3,"h":52.0},{"p":"合片封装 + 层压机合片 (300)","e":"LAM","m":16.3,"m90":36.0,"h":36.0}]},{"name":"210*105 mm 玻璃","samples":46,"route":[{"p":"P1 Laser","e":"EQ-0010","m":5.7,"m90":8.7,"h":62.0},{"p":"Post P1 clean","e":"EQ-0007","m":12.2,"m90":15.6,"h":1070.0},{"p":"NiO2","e":"EQ-0013","m":36.1,"m90":40.4,"h":41.0},{"p":"超声波喷涂 Ultrasonic Spraying Process","e":"EQ-0060","m":25.5,"m90":89.5,"h":888.0},{"p":"PVK--静电喷涂","e":"EQ-0062","m":81.9,"m90":131.3,"h":243.0},{"p":"C60--evaporation","e":"EQ-0012","m":47.6,"m90":53.2,"h":281.0},{"p":"SnO2-ALD制备","e":"EQ-0014","m":106.2,"m90":125.7,"h":124.0},{"p":"P2激光划线","e":"EQ-0026","m":19.2,"m90":23.9,"h":112.0},{"p":"ITO--PVD","e":"EQ-0013","m":28.1,"m90":49.4,"h":40.0},{"p":"Ni --- PVD","e":"EQ-0013","m":11.6,"m90":17.3,"h":0.0},{"p":"P3+P4  laser scribing","e":"EQ-0010","m":7.6,"m90":10.0,"h":66.0},{"p":"合片封装 + 层压机合片 (300)","e":"LAM","m":14.9,"m90":21.9,"h":37.0}]},{"name":"R021-NiO for test","samples":30,"route":[{"p":"Post P1 clean","e":"EQ-0007","m":6.6,"m90":10.3,"h":127.0},{"p":"NiO2","e":"EQ-0013","m":32.9,"m90":39.0,"h":38.0}]},{"name":"S333-Space-ITO 210*105","samples":10,"route":[{"p":"P1 Laser","e":"EQ-0010","m":5.2,"m90":7.4,"h":32.0},{"p":"Post P1 clean","e":"EQ-0007","m":15.5,"m90":16.7,"h":866.0},{"p":"NiO2","e":"EQ-0013","m":35.6,"m90":39.3,"h":106.0},{"p":"超声波喷涂 Ultrasonic Spraying Process","e":"EQ-0060","m":119.4,"m90":200.3,"h":241.0},{"p":"C60--evaporation","e":"EQ-0012","m":43.2,"m90":43.4,"h":261.0},{"p":"SnO2-ALD制备","e":"EQ-0014","m":109.7,"m90":110.5,"h":425.0},{"p":"P2激光划线","e":"EQ-0026","m":7.6,"m90":15.5,"h":23.0},{"p":"ITO--PVD","e":"EQ-0013","m":7.2,"m90":17.7,"h":99.0},{"p":"Ni --- PVD","e":"EQ-0013","m":25.1,"m90":27.0,"h":0.0},{"p":"P3+P4  laser scribing","e":"EQ-0010","m":4.6,"m90":9.1,"h":40.0},{"p":"合片封装 + 层压机合片 (300)","e":"LAM","m":14.1,"m90":14.6,"h":12.0}]},{"name":"R020-Tandem-52.5*52.5mm","samples":5,"route":[{"p":"PVK--蒸发设备制备","e":"EQ-0012","m":203.6,"m90":241.1,"h":791.0},{"p":"C60--evaporation","e":"EQ-0012","m":45.0,"m90":53.1,"h":449.0},{"p":"SnO2-ALD制备","e":"EQ-0014","m":104.0,"m90":458.2,"h":14.0},{"p":"ITO--PVD","e":"EQ-0013","m":16.4,"m90":20.1,"h":268.0},{"p":"AG-Ebeam (二次)","e":"EQ-0012","m":95.7,"m90":130.6,"h":1002.0}]},{"name":"Z01-ALL-PVSK-5.5cm*5.5cm","samples":5,"route":[{"p":"NiO2","e":"EQ-0013","m":33.8,"m90":39.0,"h":42.0},{"p":"P1.5 Laser","e":"EQ-0010","m":17.4,"m90":34.8,"h":232.0},{"p":"C60--evaporation","e":"EQ-0012","m":51.8,"m90":56.3,"h":86.0},{"p":"SnO2-ALD制备","e":"EQ-0014","m":113.5,"m90":117.8,"h":233.0},{"p":"P2激光划线","e":"EQ-0026","m":57.8,"m90":93.6,"h":41.0},{"p":"ITO--PVD","e":"EQ-0013","m":11.8,"m90":26.4,"h":17.0},{"p":"Ni --- PVD","e":"EQ-0013","m":23.1,"m90":24.5,"h":0.0},{"p":"P3+P4  laser scribing","e":"EQ-0010","m":23.8,"m90":87.4,"h":140.0}]}],"actual":{"medianLeadH":109.8,"medianProcessH":6.9},"history":[{"wo":"Design-00286-01","product":"R021-NiO for test","startMs":1793780587000,"leadH":26.65},{"wo":"Design-00286-02","product":"R021-NiO for test","startMs":1793780603000,"leadH":26.58},{"wo":"Design-00286-03","product":"R021-NiO for test","startMs":1793780998000,"leadH":26.46},{"wo":"Design-00286-04","product":"R021-NiO for test","startMs":1793781057000,"leadH":26.45},{"wo":"Design-00287-01","product":"R021-NiO for test","startMs":1793779680000,"leadH":26.95},{"wo":"Design-00287-02","product":"R021-NiO for test","startMs":1793779640000,"leadH":26.94},{"wo":"Design-00287-03","product":"R021-NiO for test","startMs":1793780148000,"leadH":26.72},{"wo":"Design-00287-04","product":"R021-NiO for test","startMs":1793780133000,"leadH":26.71},{"wo":"Design-00288-01","product":"R021-NiO for test","startMs":1793860079000,"leadH":0.87},{"wo":"Design-00288-02","product":"R021-NiO for test","startMs":1793860076000,"leadH":0.88},{"wo":"Design-00288-03","product":"R021-NiO for test","startMs":1793860073000,"leadH":0.88},{"wo":"Design-00288-04","product":"R021-NiO for test","startMs":1793860581000,"leadH":0.74},{"wo":"Design-00289-01","product":"R021-NiO for test","startMs":1793859509000,"leadH":4.68},{"wo":"Design-00289-02","product":"R021-NiO for test","startMs":1793859587000,"leadH":4.65},{"wo":"Design-00289-03","product":"R021-NiO for test","startMs":1793859658000,"leadH":4.64},{"wo":"Design-00289-04","product":"R021-NiO for test","startMs":1793859683000,"leadH":4.62},{"wo":"Design-00289-05","product":"R021-NiO for test","startMs":1793859711000,"leadH":4.63},{"wo":"Design-00290-01","product":"R021-NiO for test","startMs":1793859879000,"leadH":25.39},{"wo":"Design-00290-02","product":"R021-NiO for test","startMs":1793859859000,"leadH":25.4},{"wo":"Design-00290-03","product":"R021-NiO for test","startMs":1793859828000,"leadH":25.42},{"wo":"Design-00290-04","product":"R021-NiO for test","startMs":1793859800000,"leadH":25.41},{"wo":"Design-00290-05","product":"R021-NiO for test","startMs":1793859772000,"leadH":25.44},{"wo":"Design-00292-01","product":"R021-NiO for test","startMs":1795506269000,"leadH":25.84},{"wo":"Design-00292-02","product":"R021-NiO for test","startMs":1795506307000,"leadH":25.83},{"wo":"Design-00292-03","product":"R021-NiO for test","startMs":1795506334000,"leadH":25.84},{"wo":"Design-00293-01","product":"R021-NiO for test","startMs":1795506353000,"leadH":25.1},{"wo":"Design-00293-02","product":"R021-NiO for test","startMs":1795506373000,"leadH":25.81},{"wo":"Design-00293-03","product":"R021-NiO for test","startMs":1795506391000,"leadH":25.81},{"wo":"Design-00293-04","product":"R021-NiO for test","startMs":1795506414000,"leadH":22.67},{"wo":"Design-00293-05","product":"R021-NiO for test","startMs":1795506442000,"leadH":25.8},{"wo":"R02026110303-YY5-01","product":"R020-Tandem-52.5*52.5mm","startMs":1793588994000,"leadH":58.9},{"wo":"R02026110303-YY5-02","product":"R020-Tandem-52.5*52.5mm","startMs":1793761288000,"leadH":214.05},{"wo":"R02026111703-PC1-01","product":"R020-Tandem-52.5*52.5mm","startMs":1794526120000,"leadH":173.69},{"wo":"R02026111801-PC2-01","product":"R020-Tandem-52.5*52.5mm","startMs":1794526125000,"leadH":175.85},{"wo":"R02126110401-ZJ3-01","product":"210*105 mm","startMs":1793600713000,"leadH":71.81},{"wo":"R02126110401-ZJ3-02","product":"210*105 mm","startMs":1793600678000,"leadH":71.82},{"wo":"R02126110401-ZJ3-03","product":"210*105 mm","startMs":1793600634000,"leadH":71.83},{"wo":"R02126110401-ZJ3-04","product":"210*105 mm","startMs":1793600606000,"leadH":71.84},{"wo":"R02126110401-ZJ3-05","product":"210*105 mm","startMs":1793600498000,"leadH":71.87},{"wo":"R02126110501-ZJ4-01","product":"210*105 mm","startMs":1793689805000,"leadH":67.06},{"wo":"R02126110501-ZJ4-02","product":"210*105 mm","startMs":1793689830000,"leadH":67.06},{"wo":"R02126110501-ZJ4-03","product":"210*105 mm","startMs":1793689852000,"leadH":67.05},{"wo":"R02126110501-ZJ4-04","product":"210*105 mm","startMs":1793689876000,"leadH":67.21},{"wo":"R02126110501-ZJ4-05","product":"210*105 mm","startMs":1793689895000,"leadH":67.21},{"wo":"R02126110601-ZJ5-01","product":"210*105 mm","startMs":1793772816000,"leadH":144.62},{"wo":"R02126110601-ZJ5-02","product":"210*105 mm","startMs":1793772925000,"leadH":144.59},{"wo":"R02126110601-ZJ5-03","product":"210*105 mm","startMs":1793772977000,"leadH":144.58},{"wo":"R02126110601-ZJ5-04","product":"210*105 mm","startMs":1793773088000,"leadH":144.75},{"wo":"R02126110601-ZJ5-05","product":"210*105 mm","startMs":1793773199000,"leadH":144.72},{"wo":"R02126111001-ZJ6-01","product":"210*105 mm","startMs":1793868213000,"leadH":138.1},{"wo":"R02126111001-ZJ6-02","product":"210*105 mm","startMs":1793868236000,"leadH":138.1},{"wo":"R02126111001-ZJ6-03","product":"210*105 mm","startMs":1793868322000,"leadH":138.07},{"wo":"R02126111001-ZJ6-04","product":"210*105 mm","startMs":1793868348000,"leadH":138.06},{"wo":"R02126111001-ZJ6-05","product":"210*105 mm","startMs":1793868378000,"leadH":138.06},{"wo":"R02126111003-GX158-01","product":"210*105 mm","startMs":1793867297000,"leadH":141.73},{"wo":"R02126111003-GX158-02","product":"210*105 mm","startMs":1793867273000,"leadH":141.73},{"wo":"R02126111003-GX158-03","product":"210*105 mm","startMs":1793867249000,"leadH":141.74},{"wo":"R02126111003-GX158-04","product":"210*105 mm","startMs":1793867226000,"leadH":141.74},{"wo":"R02126111003-GX158-05","product":"210*105 mm","startMs":1793867192000,"leadH":141.75},{"wo":"R02126111101-ZJ7-01","product":"210*105 mm","startMs":1793948582000,"leadH":142.99},{"wo":"R02126111101-ZJ7-02","product":"210*105 mm","startMs":1793948613000,"leadH":142.98},{"wo":"R02126111101-ZJ7-03","product":"210*105 mm","startMs":1793948650000,"leadH":142.97},{"wo":"R02126111101-ZJ7-04","product":"210*105 mm","startMs":1793948696000,"leadH":142.96},{"wo":"R02126111101-ZJ7-05","product":"210*105 mm","startMs":1793948720000,"leadH":145.85},{"wo":"R02126111102-GX159-01","product":"210*105 mm","startMs":1793948762000,"leadH":146.02},{"wo":"R02126111102-GX159-02","product":"210*105 mm","startMs":1793948816000,"leadH":146.0},{"wo":"R02126111102-GX159-03","product":"210*105 mm","startMs":1793948839000,"leadH":145.82},{"wo":"R02126111102-GX159-04","product":"210*105 mm","startMs":1793948892000,"leadH":145.81},{"wo":"R02126111102-GX159-05","product":"210*105 mm","startMs":1793948913000,"leadH":119.28},{"wo":"R02126111202-ZJ8-01","product":"210*105 mm","startMs":1794294026000,"leadH":54.51},{"wo":"R02126111202-ZJ8-02","product":"210*105 mm","startMs":1794294058000,"leadH":54.5},{"wo":"R02126111202-ZJ8-03","product":"210*105 mm","startMs":1794294081000,"leadH":54.49},{"wo":"R02126111202-ZJ8-04","product":"210*105 mm","startMs":1794294110000,"leadH":54.48},{"wo":"R02126111202-ZJ8-05","product":"210*105 mm","startMs":1794294127000,"leadH":47.12},{"wo":"R02126111203-PC-01","product":"R020-Tandem-52.5*52.5mm","startMs":1794296267000,"leadH":67.15},{"wo":"R02126111301-ZJ9-01","product":"210*105 mm","startMs":1794294178000,"leadH":144.33},{"wo":"R02126111301-ZJ9-02","product":"210*105 mm","startMs":1794294201000,"leadH":144.32},{"wo":"R02126111301-ZJ9-03","product":"210*105 mm","startMs":1794294221000,"leadH":144.32},{"wo":"R02126111301-ZJ9-04","product":"210*105 mm","startMs":1794294245000,"leadH":144.31},{"wo":"R02126111301-ZJ9-05","product":"210*105 mm","startMs":1794294266000,"leadH":72.26},{"wo":"R02126111602-GX160-01","product":"210*105 mm","startMs":1794464418000,"leadH":120.78},{"wo":"R02126111602-GX160-02","product":"210*105 mm","startMs":1794464439000,"leadH":120.77},{"wo":"R02126111602-GX160-03","product":"210*105 mm","startMs":1794464467000,"leadH":120.76},{"wo":"R02126111602-GX160-04","product":"210*105 mm","startMs":1794464495000,"leadH":120.76},{"wo":"R02126111602-GX160-05","product":"210*105 mm","startMs":1794464518000,"leadH":120.75},{"wo":"R02126111701-YY10-01","product":"210*105 mm 玻璃","startMs":1794553032000,"leadH":120.57},{"wo":"R02126111701-YY10-02","product":"210*105 mm 玻璃","startMs":1794553707000,"leadH":0.0},{"wo":"R02126111701-YY10-03","product":"210*105 mm 玻璃","startMs":1794553733000,"leadH":0.0},{"wo":"R02126111701-YY10-04","product":"210*105 mm 玻璃","startMs":1794553756000,"leadH":0.01},{"wo":"R02126111701-YY10-05","product":"210*105 mm 玻璃","startMs":1794553779000,"leadH":0.01},{"wo":"R02126111702-ZJ10-01","product":"210*105 mm","startMs":1794549153000,"leadH":121.65},{"wo":"R02126111702-ZJ10-02","product":"210*105 mm","startMs":1794549181000,"leadH":121.64},{"wo":"R02126111702-ZJ10-03","product":"210*105 mm","startMs":1794549214000,"leadH":121.64},{"wo":"R02126111702-ZJ10-04","product":"210*105 mm","startMs":1794549234000,"leadH":121.62},{"wo":"R02126111702-ZJ10-05","product":"210*105 mm","startMs":1794549262000,"leadH":91.58},{"wo":"R02126111802-ZJ11-01","product":"210*105 mm","startMs":1794553945000,"leadH":144.46},{"wo":"R02126111802-ZJ11-02","product":"210*105 mm","startMs":1794553968000,"leadH":144.45},{"wo":"R02126111802-ZJ11-03","product":"210*105 mm","startMs":1794553991000,"leadH":144.45},{"wo":"R02126111802-ZJ11-04","product":"210*105 mm","startMs":1794554010000,"leadH":144.44},{"wo":"R02126111802-ZJ11-05","product":"210*105 mm","startMs":1794554030000,"leadH":91.31},{"wo":"R02126111803-GX161-01","product":"210*105 mm","startMs":1794553816000,"leadH":168.01},{"wo":"R02126111803-GX161-02","product":"210*105 mm","startMs":1794553844000,"leadH":168.0},{"wo":"R02126111803-GX161-03","product":"210*105 mm","startMs":1794553864000,"leadH":168.0},{"wo":"R02126111803-GX161-04","product":"210*105 mm","startMs":1794553889000,"leadH":167.99},{"wo":"R02126111803-GX161-05","product":"210*105 mm","startMs":1794553910000,"leadH":167.71},{"wo":"R02126111902-GX162-01","product":"210*105 mm","startMs":1794907365000,"leadH":69.52},{"wo":"R02126111902-GX162-02","product":"210*105 mm","startMs":1794908899000,"leadH":69.38},{"wo":"R02126111902-GX162-03","product":"210*105 mm","startMs":1794908495000,"leadH":69.2},{"wo":"R02126111902-GX162-04","product":"210*105 mm","startMs":1794908083000,"leadH":69.31},{"wo":"R02126111902-GX162-05","product":"210*105 mm","startMs":1794907786000,"leadH":69.4},{"wo":"R02126112002-ZJ12-01","product":"210*105 mm","startMs":1794989387000,"leadH":50.19},{"wo":"R02126112002-ZJ12-02","product":"210*105 mm","startMs":1794989044000,"leadH":50.29},{"wo":"R02126112002-ZJ12-03","product":"210*105 mm","startMs":1794988693000,"leadH":50.38},{"wo":"R02126112002-ZJ12-04","product":"210*105 mm","startMs":1794988111000,"leadH":50.55},{"wo":"R02126112002-ZJ12-05","product":"210*105 mm","startMs":1794987637000,"leadH":50.68},{"wo":"R02126112302-GX163-01","product":"210*105 mm","startMs":1795090339000,"leadH":110.43},{"wo":"R02126112302-GX163-02","product":"210*105 mm","startMs":1795089909000,"leadH":110.54},{"wo":"R02126112302-GX163-03","product":"210*105 mm","startMs":1795089397000,"leadH":110.68},{"wo":"R02126112302-GX163-04","product":"210*105 mm","startMs":1795088992000,"leadH":110.79},{"wo":"R02126112302-GX163-05","product":"210*105 mm","startMs":1795088708000,"leadH":110.88},{"wo":"R02126112403-GX164-01","product":"210*105 mm","startMs":1795178875000,"leadH":96.39},{"wo":"R02126112403-GX164-02","product":"210*105 mm","startMs":1795178340000,"leadH":96.54},{"wo":"R02126112403-GX164-03","product":"210*105 mm","startMs":1795177921000,"leadH":96.66},{"wo":"R02126112403-GX164-04","product":"210*105 mm","startMs":1795177254000,"leadH":96.85},{"wo":"R02126112403-GX164-05","product":"210*105 mm","startMs":1795176664000,"leadH":97.01},{"wo":"R02126112404-ZJ13-01","product":"210*105 mm","startMs":1795180526000,"leadH":109.64},{"wo":"R02126112404-ZJ13-02","product":"210*105 mm","startMs":1795180179000,"leadH":109.74},{"wo":"R02126112404-ZJ13-03","product":"210*105 mm","startMs":1795179809000,"leadH":109.84},{"wo":"R02126112404-ZJ13-04","product":"210*105 mm","startMs":1795179525000,"leadH":109.92},{"wo":"R02126112404-ZJ13-05","product":"210*105 mm","startMs":1795179180000,"leadH":110.02},{"wo":"R02126112502-GX165-01","product":"210*105 mm","startMs":1795423194000,"leadH":49.92},{"wo":"R02126112502-GX165-02","product":"210*105 mm","startMs":1795422802000,"leadH":66.17},{"wo":"R02126112502-GX165-03","product":"210*105 mm","startMs":1795422425000,"leadH":66.28},{"wo":"R02126112502-GX165-04","product":"210*105 mm","startMs":1795421963000,"leadH":66.41},{"wo":"R02126112502-GX165-05","product":"210*105 mm","startMs":1795421337000,"leadH":66.58},{"wo":"R02126112602-ZJ14-01","product":"210*105 mm","startMs":1795505107000,"leadH":71.13},{"wo":"R02126112602-ZJ14-02","product":"210*105 mm","startMs":1795504640000,"leadH":71.26},{"wo":"R02126112602-ZJ14-03","product":"210*105 mm","startMs":1795504120000,"leadH":71.41},{"wo":"R02126112602-ZJ14-04","product":"210*105 mm","startMs":1795503743000,"leadH":71.52},{"wo":"R02126112602-ZJ14-05","product":"210*105 mm","startMs":1795503129000,"leadH":71.69},{"wo":"R02226110502-YY6-01","product":"210*105 mm 玻璃","startMs":1793689670000,"leadH":71.79},{"wo":"R02226110502-YY6-02","product":"210*105 mm 玻璃","startMs":1793689708000,"leadH":71.77},{"wo":"R02226110502-YY6-03","product":"210*105 mm 玻璃","startMs":1793689734000,"leadH":71.77},{"wo":"R02226110502-YY6-04","product":"210*105 mm 玻璃","startMs":1793689764000,"leadH":168.08},{"wo":"R02226110502-YY6-05","product":"210*105 mm 玻璃","startMs":1793689634000,"leadH":168.12},{"wo":"R02226111002-YY7-01","product":"210*105 mm 玻璃","startMs":1793880091000,"leadH":140.1},{"wo":"R02226111002-YY7-02","product":"210*105 mm 玻璃","startMs":1793880219000,"leadH":140.07},{"wo":"R02226111002-YY7-03","product":"210*105 mm 玻璃","startMs":1793880244000,"leadH":161.98},{"wo":"R02226111002-YY7-04","product":"210*105 mm 玻璃","startMs":1793880268000,"leadH":161.97},{"wo":"R02226111002-YY7-05","product":"210*105 mm 玻璃","startMs":1793880291000,"leadH":161.97},{"wo":"R02226111201-YY8-01","product":"210*105 mm 玻璃","startMs":1794293774000,"leadH":72.01},{"wo":"R02226111201-YY8-02","product":"210*105 mm 玻璃","startMs":1794293867000,"leadH":71.98},{"wo":"R02226111201-YY8-03","product":"210*105 mm 玻璃","startMs":1794293891000,"leadH":71.97},{"wo":"R02226111201-YY8-04","product":"210*105 mm 玻璃","startMs":1794293913000,"leadH":144.58},{"wo":"R02226111201-YY8-05","product":"210*105 mm 玻璃","startMs":1794293934000,"leadH":144.58},{"wo":"R02226111601-YY9-01","product":"210*105 mm 玻璃","startMs":1794464383000,"leadH":93.31},{"wo":"R02226111601-YY9-02","product":"210*105 mm 玻璃","startMs":1794464362000,"leadH":121.0},{"wo":"R02226111601-YY9-03","product":"210*105 mm 玻璃","startMs":1794464332000,"leadH":121.01},{"wo":"R02226111601-YY9-04","product":"210*105 mm 玻璃","startMs":1794464311000,"leadH":145.43},{"wo":"R02226111601-YY9-05","product":"210*105 mm 玻璃","startMs":1794464193000,"leadH":145.46},{"wo":"R02226111804-YY11-01","product":"210*105 mm 玻璃","startMs":1794562115000,"leadH":142.57},{"wo":"R02226111804-YY11-02","product":"210*105 mm 玻璃","startMs":1794562323000,"leadH":142.51},{"wo":"R02226111804-YY11-03","product":"210*105 mm 玻璃","startMs":1794562369000,"leadH":142.5},{"wo":"R02226111901-YY12-01","product":"210*105 mm 玻璃","startMs":1794561930000,"leadH":166.81},{"wo":"R02226111901-YY12-02","product":"210*105 mm 玻璃","startMs":1794561612000,"leadH":166.9},{"wo":"R02226111901-YY12-03","product":"210*105 mm 玻璃","startMs":1794561755000,"leadH":166.86},{"wo":"R02226112001-YY13-01","product":"210*105 mm 玻璃","startMs":1794561775000,"leadH":236.26},{"wo":"R02226112001-YY13-02","product":"210*105 mm 玻璃","startMs":1794561795000,"leadH":236.26},{"wo":"R02226112001-YY13-03","product":"210*105 mm 玻璃","startMs":1794561817000,"leadH":236.25},{"wo":"R02226112301-YY14-01","product":"210*105 mm 玻璃","startMs":1795088266000,"leadH":114.1},{"wo":"R02226112301-YY14-02","product":"210*105 mm 玻璃","startMs":1795087871000,"leadH":114.2},{"wo":"R02226112301-YY14-03","product":"210*105 mm 玻璃","startMs":1795087009000,"leadH":114.44},{"wo":"R02226112401-YY15-01","product":"210*105 mm 玻璃","startMs":1795174690000,"leadH":114.44},{"wo":"R02226112401-YY15-02","product":"210*105 mm 玻璃","startMs":1795175466000,"leadH":114.22},{"wo":"R02226112401-YY15-03","product":"210*105 mm 玻璃","startMs":1795176031000,"leadH":114.06},{"wo":"R02226112501-YY16-01","product":"210*105 mm 玻璃","startMs":1795183487000,"leadH":136.21},{"wo":"R02226112501-YY16-02","product":"210*105 mm 玻璃","startMs":1795183117000,"leadH":136.31},{"wo":"R02226112501-YY16-03","product":"210*105 mm 玻璃","startMs":1795182681000,"leadH":136.43},{"wo":"R02226112601-YY17-01","product":"210*105 mm 玻璃","startMs":1795184439000,"leadH":161.85},{"wo":"R02226112601-YY17-02","product":"210*105 mm 玻璃","startMs":1795184107000,"leadH":161.95},{"wo":"R02226112601-YY17-03","product":"210*105 mm 玻璃","startMs":1795183809000,"leadH":162.03},{"wo":"S33326111101-01","product":"S333-Space-ITO 210*105","startMs":1793957730000,"leadH":144.45},{"wo":"S33326111101-02","product":"S333-Space-ITO 210*105","startMs":1793957895000,"leadH":144.41},{"wo":"S33326111101-03","product":"S333-Space-ITO 210*105","startMs":1793957915000,"leadH":144.4},{"wo":"S33326111101-04","product":"S333-Space-ITO 210*105","startMs":1793957934000,"leadH":144.39},{"wo":"S33326111101-05","product":"S333-Space-ITO 210*105","startMs":1793957957000,"leadH":144.38},{"wo":"S33326112601-01","product":"S333-Space-ITO 210*105","startMs":1795659510000,"leadH":29.89},{"wo":"S33326112601-02","product":"S333-Space-ITO 210*105","startMs":1795659477000,"leadH":8.96},{"wo":"S33326112601-03","product":"S333-Space-ITO 210*105","startMs":1795659308000,"leadH":9.01},{"wo":"S33326112601-04","product":"S333-Space-ITO 210*105","startMs":1795659281000,"leadH":9.01},{"wo":"S33326112601-05","product":"S333-Space-ITO 210*105","startMs":1795659252000,"leadH":9.01},{"wo":"Z0126110301-XL1-01","product":"Z01-ALL-PVSK-5.5cm*5.5cm","startMs":1793674612000,"leadH":52.45},{"wo":"Z0126110401-XL2-01","product":"Z01-ALL-PVSK-5.5cm*5.5cm","startMs":1793870208000,"leadH":21.68},{"wo":"Z0126110401-XL4-01","product":"Z01-ALL-PVSK-5.5cm*5.5cm","startMs":1794810897000,"leadH":26.64},{"wo":"Z0126110401-XL5-01","product":"Z01-ALL-PVSK-5.5cm*5.5cm","startMs":1794879958000,"leadH":55.58},{"wo":"Z0126111101-XL3-01","product":"Z01-ALL-PVSK-5.5cm*5.5cm","startMs":1794360601000,"leadH":29.04}]};
+/* Process-flow scheduling engine. Times are minutes since T0 (midnight Singapore time of the start date). */
+var P = { openH: 7, closeH: 23, days: [0, 1, 1, 1, 1, 1, 0], dow0: 1, tf: 1, p90: false, holdF: 1, wait: 0 };
+
+function nextOpen(t) {
+  var d = Math.floor(t / 1440);
+  for (var i = 0; i < 500; i++) {
+    if (P.days[(P.dow0 + d) % 7]) {
+      var o = d * 1440 + P.openH * 60, c = d * 1440 + P.closeH * 60;
+      if (t < o) return o;
+      if (t < c) return t;
+    }
+    d++;
+    t = d * 1440;
+  }
+  return t;
+}
+
+function openMinutesBetween(a, b) {
+  var s = 0;
+  for (var d = Math.floor(a / 1440); d * 1440 < b; d++) {
+    if (!P.days[(P.dow0 + d) % 7]) continue;
+    var o = Math.max(a, d * 1440 + P.openH * 60), c = Math.min(b, d * 1440 + P.closeH * 60);
+    if (c > o) s += c - o;
+  }
+  return s;
+}
+
+function addOpen(t, m) {
+  t = nextOpen(t);
+  for (var i = 0; i < 2000 && m > 0; i++) {
+    var d = Math.floor(t / 1440), c = d * 1440 + P.closeH * 60, room = c - t;
+    if (m <= room) return t + m;
+    m -= room;
+    t = nextOpen(c);
+  }
+  return t;
+}
+
+function stepMin(st) {
+  return (P.p90 ? (st.m90 || st.m) : st.m) * P.tf;
+}
+
+function adjustStart(eq, t, down) {
+  for (var i = 0; i < 20; i++) {
+    t = nextOpen(t);
+    if (down && down.eq === eq && t >= down.a && t < down.b) { t = down.b; continue; }
+    break;
+  }
+  return t;
+}
+
+function cmpArr(a, b) {
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] < b[i]) return -1;
+    if (a[i] > b[i]) return 1;
+  }
+  return 0;
+}
+
+function remainingWork(s) {
+  var r = 0;
+  for (var k = s.step; k < s.j.route.length; k++) r += stepMin(s.j.route[k]);
+  return Math.max(r, 1);
+}
+
+var RULES = {
+  fifo: function (s, T) { return [s.ready, s.i]; },
+  edd: function (s, T) { return [s.j.due, s.i]; },
+  pri: function (s, T) { return [s.j.pri, s.j.due, s.i]; },
+  spt: function (s, T) { return [stepMin(s.j.route[s.step]), s.i]; },
+  cr: function (s, T) { return [(s.j.due - T) / remainingWork(s), s.i]; }
+};
+
+/* jobs: [{id, wo, product, route:[{p,e,m,m90}], rel, due, pri, startStep}] ; caps: {eqId: capacity} */
+function simulate(jobs, caps, rule, down) {
+  var slots = {}, busy = {};
+  Object.keys(caps).forEach(function (k) {
+    slots[k] = []; busy[k] = 0;
+    for (var i = 0; i < Math.max(1, caps[k]); i++) slots[k].push(0);
+  });
+  var st = jobs.map(function (j, i) {
+    var s0 = j.startStep || 0;
+    return { j: j, i: i, step: s0, ready: j.rel, done: j.route.length <= s0, segs: [], comp: j.rel };
+  });
+  var left = 0, n, k;
+  for (n = 0; n < st.length; n++) {
+    if (!st[n].done) left++;
+    for (k = 0; k < st[n].j.route.length; k++) {
+      var eq0 = st[n].j.route[k].e;
+      if (!slots[eq0]) { slots[eq0] = [0]; busy[eq0] = 0; caps[eq0] = 1; }
+    }
+  }
+  var rf = RULES[rule] || RULES.edd, guard = 0;
+  while (left > 0 && guard++ < 3000000) {
+    var cand = {};
+    for (n = 0; n < st.length; n++) {
+      var s = st[n];
+      if (s.done) continue;
+      var e = s.j.route[s.step].e;
+      if (cand[e] === undefined || s.ready < cand[e]) cand[e] = s.ready;
+    }
+    var bestE = null, bestT = Infinity;
+    Object.keys(cand).forEach(function (e) {
+      var minFree = Math.min.apply(null, slots[e]);
+      var T = adjustStart(e, Math.max(minFree, cand[e]), down);
+      if (T < bestT) { bestT = T; bestE = e; }
+    });
+    var pick = null, pv = null;
+    for (n = 0; n < st.length; n++) {
+      var c = st[n];
+      if (c.done || c.j.route[c.step].e !== bestE || c.ready > bestT) continue;
+      var v = rf(c, bestT);
+      if (pick === null || cmpArr(v, pv) < 0) { pick = c; pv = v; }
+    }
+    var arr = slots[bestE], si = -1;
+    for (k = 0; k < arr.length; k++) {
+      if (arr[k] <= bestT && (si < 0 || arr[k] > arr[si])) si = k;
+    }
+    if (si < 0) si = 0;
+    var stp = pick.j.route[pick.step], dur = stepMin(stp), end = bestT + dur;
+    if (down && down.eq === bestE && bestT < down.a && end > down.a) end += down.b - down.a;
+    arr[si] = end;
+    busy[bestE] += dur;
+    pick.segs.push({ e: bestE, lane: si, s: bestT, t: end, step: pick.step, p: stp.p });
+    pick.step++;
+    if (pick.step < pick.j.route.length) {
+      var nx = pick.j.route[pick.step];
+      pick.ready = addOpen(end, (nx.h === undefined ? 30 : nx.h) * P.holdF + P.wait);
+    }
+    pick.comp = end;
+    if (pick.step >= pick.j.route.length) { pick.done = true; left--; }
+  }
+  var makespan = 0, late = 0, tard = 0, leadSum = 0, first = Infinity, cnt = 0;
+  st.forEach(function (s) {
+    s.lead = s.comp - s.j.rel;
+    s.late = s.comp > s.j.due + 1e-6;
+    s.tard = s.late ? s.comp - s.j.due : 0;
+    if (s.segs.length) {
+      cnt++;
+      if (s.comp > makespan) makespan = s.comp;
+      if (s.late) late++;
+      tard += s.tard;
+      leadSum += s.lead;
+      if (s.segs[0].s < first) first = s.segs[0].s;
+    }
+  });
+  if (first === Infinity) first = 0;
+  var util = {}, openMin = Math.max(1, openMinutesBetween(first, makespan));
+  Object.keys(caps).forEach(function (k2) { util[k2] = Math.min(1, busy[k2] / (caps[k2] * openMin)); });
+  return { st: st, makespan: makespan, first: first, count: cnt, late: late, tard: tard,
+           avgLead: cnt ? leadSum / cnt : 0, util: util, busy: busy };
+}
+
+</script>
+<script>
+(function(){
+var M0 = JSON.parse(JSON.stringify(M)), DAY = 86400000, $ = function(id){return document.getElementById(id)};
+var RULE_NAMES = {fifo:"先到先做 FIFO",edd:"交期优先 EDD",pri:"优先级 Priority",spt:"最短工序 SPT",cr:"紧迫度 CR"};
+var COLORS = ["var(--c0)","var(--c1)","var(--c2)","var(--c3)","var(--c4)","var(--c5)"];
+var S = {orders:[], source:"sample", down:null, sel:-1, res:null, rush:0};
+var T0 = 0;
+function sk(){try{return localStorage}catch(e){return null}}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function f1(x){return (Math.round(x*10)/10).toFixed(1)}
+function prodIndex(n){for(var i=0;i<M.products.length;i++)if(M.products[i].name===n)return i;return 0}
+function routeOf(n){return M.products[prodIndex(n)].route}
+function startMs(){var v=$("start").value.split("-");return Date.UTC(+v[0],+v[1]-1,+v[2])-8*3600000}
+function fmt(min){var d=new Date(T0+min*60000+8*3600000);var p=function(n){return n<10?"0"+n:""+n};return p(d.getUTCMonth()+1)+"-"+p(d.getUTCDate())+" "+p(d.getUTCHours())+":"+p(d.getUTCMinutes())}
+function fmtMs(ms){return fmt((ms-T0)/60000)}
+function applySettings(){
+ T0=startMs();
+ var v=$("start").value.split("-"); P.dow0=new Date(Date.UTC(+v[0],+v[1]-1,+v[2])).getUTCDay();
+ var n=+$("days").value; P.days=n===7?[1,1,1,1,1,1,1]:n===6?[0,1,1,1,1,1,1]:[0,1,1,1,1,1,0];
+ P.openH=Math.min(23,Math.max(0,+$("openH").value||7)); P.closeH=Math.min(24,Math.max(P.openH+1,+$("closeH").value||23));
+ P.p90=$("p90").value==="1"; P.tf=+$("tf").value; P.holdF=+$("hf").value; P.wait=0;
+ $("tfv").textContent=P.tf.toFixed(2); $("hfv").textContent=P.holdF.toFixed(1);
+}
+function caps(){var c={};M.equipment.forEach(function(e){c[e.id]=e.cap});return c}
+function buildJobs(){
+ var slack=(+$("slack").value||0)*DAY;
+ return S.orders.map(function(o,i){return {id:i,wo:o.wo,product:o.product,route:routeOf(o.product),rel:Math.max(0,(o.relMs-T0)/60000),due:(o.dueBase+slack-T0)/60000,pri:o.pri,startStep:o.startStep||0}});
+}
+function run(rule){
+ var jobs=buildJobs(); if(!jobs.length) return null;
+ return simulate(jobs,caps(),rule,S.down);
+}
+function rng(seed){return function(){seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296}}
+function makeSample(){
+ var r=rng(7),w=[["210*105 mm",10],["210*105 mm 玻璃",6],["R021-NiO for test",4],["S333-Space-ITO 210*105",2],["R020-Tandem-52.5*52.5mm",1],["Z01-ALL-PVSK-5.5cm*5.5cm",1]];
+ var names=[];w.forEach(function(x){for(var k=0;k<x[1];k++)names.push(x[0])});
+ var t0=startMs(),out=[];
+ for(var i=0;i<40;i++){
+  var nm=names[Math.floor(r()*names.length)];if(!M.products.some(function(p){return p.name===nm}))nm=M.products[0].name;
+  var rel=t0+Math.floor(r()*5)*DAY+8*3600000;
+  out.push({wo:"示例-"+(i+1),product:nm,relMs:rel,dueBase:rel,pri:/test|Test/.test(nm)?3:2,startStep:0,rush:false,sample:true});
+ }
+ out.sort(function(a,b){return a.relMs-b.relMs});
+ out[3].pri=1;out[3].wo+=" ★";out[11].pri=1;out[11].wo+=" ★";
+ return out;
+}
+function setSample(){S.orders=makeSample();S.source="sample";$("srctag").textContent="示例数据 sample data — 非真实工单 not real orders";$("csvwarn").textContent=""}
+function median(a){a=a.slice().sort(function(x,y){return x-y});return a.length?a[Math.floor(a.length/2)]:0}
+function calibrate(){
+ var saved={dow0:P.dow0,holdF:P.holdF};
+ var rt={};M.products.forEach(function(p){rt[p.name]=p.route});
+ var h=M.history.filter(function(x){return rt[x.product]&&rt[x.product].length>=8});
+ if(!h.length) return;
+ var t0=Math.min.apply(null,h.map(function(x){return x.startMs}));
+ var TT=Math.floor((t0+8*3600000)/DAY)*DAY-8*3600000;
+ P.dow0=new Date(TT+8*3600000).getUTCDay();
+ var jobs=h.map(function(x,i){return {id:i,wo:x.wo,product:x.product,route:rt[x.product],rel:(x.startMs-TT)/60000,due:1e12,pri:3,startStep:0}});
+ var r=simulate(jobs,caps(),"fifo",null);
+ var sim=median(r.st.map(function(s){return s.lead/60}));
+ P.dow0=saved.dow0;
+ var act=median(h.map(function(x){return x.leadH}));
+ $("calnote").innerHTML="校准检查 Calibration: 用历史 "+h.length+" 个工单回放 replaying "+h.length+" past orders — 实际周期中位数 actual median lead time <b>"+f1(act)+" h</b>，模拟 simulated <b>"+f1(sim)+" h</b>。"+(Math.abs(sim-act)/act<0.2?" <span class='ok'>接近 close ✓</span>":" 偏差较大 — 调整「等待系数」Wait factor 使其接近。");
+}
+function sum(a){return a.reduce(function(x,y){return x+y},0)}
+function renderKpis(r){
+ var k=$("kpis");
+ if(!r){k.innerHTML="";return}
+ var leads=r.st.map(function(s){return s.lead/60}),touch=r.st.map(function(s){return sum(s.j.route.slice(s.j.startStep||0).map(stepMin))/60});
+ var avgL=sum(leads)/leads.length,avgT=sum(touch)/touch.length;
+ var bn="",bu=-1;Object.keys(r.util).forEach(function(e){if(r.util[e]>bu){bu=r.util[e];bn=e}});
+ var en=M.equipment.filter(function(e){return e.id===bn})[0];
+ var items=[["全部完成 All done",fmt(r.makespan),"总耗时 span "+f1((r.makespan-r.first)/60/24)+" days"],
+  ["平均周期 Avg lead time",f1(avgL)+" h","其中加工 touch time "+f1(avgT)+" h ("+Math.round(avgT/Math.max(avgL,1e-9)*100)+"%)"],
+  ["延误工单 Late orders",r.late+" / "+r.count,"总延误 tardiness "+f1(r.tard/60)+" h"],
+  ["最忙设备 Busiest equipment",en?en.name:bn,"利用率 util "+Math.round(bu*100)+"%"]];
+ k.innerHTML=items.map(function(x){return "<div class='kpi'><div class='l'>"+x[0]+"</div><div class='v'"+(x[0].indexOf("延误")===0&&r.late?" style='color:var(--bad)'":"")+">"+esc(x[1])+"</div><div class='l'>"+esc(x[2])+"</div></div>"}).join("");
+}
+var LANE=12,GAP=16;
+function renderGantt(r){
+ var lab=$("glab"),sc=$("gsc");
+ if(!r){lab.innerHTML="";sc.innerHTML="<p class='note' style='padding:12px'>没有工单 No orders</p>";return}
+ var pph=+$("zoom").value,pxm=pph/60;
+ var t1=Math.floor(r.first/1440)*1440,t2=Math.ceil(r.makespan/1440)*1440+1440;
+ var W=(t2-t1)*pxm+10,y=18,lanesY={},labs="";
+ var ids=M.equipment.map(function(e){return e.id});
+ Object.keys(r.util).forEach(function(e){if(ids.indexOf(e)<0)ids.push(e)});
+ var cp=caps();
+ ids.forEach(function(e){
+  var n=Math.max(1,r.st.length?(cp[e]||1):1);lanesY[e]={y:y,n:n};
+  var eq=M.equipment.filter(function(q){return q.id===e})[0];
+  labs+="<text x='6' y='"+(y+10)+"' style='fill:var(--fg);font-size:11px'>"+esc(eq?eq.name:e)+"</text><text x='6' y='"+(y+22)+"'>"+e+" ×"+n+" · "+Math.round((r.util[e]||0)*100)+"%</text>";
+  y+=n*LANE+GAP;
+ });
+ var H=y;
+ lab.innerHTML="<svg width='150' height='"+H+"'>"+labs+"</svg>";
+ var s="<svg width='"+W+"' height='"+H+"'>";
+ for(var d=Math.floor(t1/1440);d*1440<t2;d++){
+  var x0=(d*1440-t1)*pxm,working=P.days[(P.dow0+d)%7];
+  if(!working) s+="<rect x='"+x0+"' y='14' width='"+1440*pxm+"' height='"+(H-14)+"' fill='var(--closed)'/>";
+  else{s+="<rect x='"+x0+"' y='14' width='"+P.openH*60*pxm+"' height='"+(H-14)+"' fill='var(--closed)'/><rect x='"+(x0+P.closeH*60*pxm)+"' y='14' width='"+(1440-P.closeH*60)*pxm+"' height='"+(H-14)+"' fill='var(--closed)'/>"}
+  s+="<line x1='"+x0+"' x2='"+x0+"' y1='14' y2='"+H+"' stroke='var(--line)'/><text x='"+(x0+3)+"' y='10'>"+fmt(d*1440).slice(0,5)+"</text>";
+ }
+ if(S.down){var dl=lanesY[S.down.eq];if(dl)s+="<rect x='"+(S.down.a-t1)*pxm+"' y='"+dl.y+"' width='"+(S.down.b-S.down.a)*pxm+"' height='"+dl.n*LANE+"' fill='var(--bad)' opacity='.25'/>"}
+ r.st.forEach(function(j,i){
+  var ci=prodIndex(j.j.product)%COLORS.length;
+  j.segs.forEach(function(g){
+   var L=lanesY[g.e];if(!L)return;
+   s+="<rect class='seg' data-i='"+i+"' x='"+(g.s-t1)*pxm+"' y='"+(L.y+g.lane*LANE+1)+"' width='"+Math.max(1.5,(g.t-g.s)*pxm)+"' height='"+(LANE-2)+"' rx='2' fill='"+COLORS[ci]+"'><title>"+esc(j.j.wo+" · "+g.p+"\n"+fmt(g.s)+" → "+fmt(g.t))+"</title></rect>";
+  });
+ });
+ sc.innerHTML=s+"</svg>";
+ sc.querySelectorAll(".seg").forEach(function(el){el.addEventListener("click",function(){S.sel=S.sel===+el.getAttribute("data-i")?-1:+el.getAttribute("data-i");markSel()})});
+ $("legend").innerHTML=M.products.map(function(p,i){return "<span><i style='background:"+COLORS[i%COLORS.length]+"'></i>"+esc(p.name)+"</span>"}).join("");
+ markSel();
+}
+function markSel(){
+ var r=S.res,det=$("seldetail");
+ document.querySelectorAll("#gsc .seg").forEach(function(el){el.classList.toggle("dim",S.sel>=0&&+el.getAttribute("data-i")!==S.sel)});
+ if(S.sel>=0&&r&&r.st[S.sel]){var j=r.st[S.sel];det.innerHTML="<b>"+esc(j.j.wo)+"</b> · "+esc(j.j.product)+" · 下达 release "+fmt(j.j.rel)+" → 完成 done "+fmt(j.comp)+" · 周期 lead "+f1(j.lead/60)+" h · 交期 due "+fmt(j.j.due)+(j.late?" <span class='late'>延误 late "+f1(j.tard/60)+" h</span>":" <span class='ok'>按时 on time</span>")}
+ else det.textContent="";
+}
+function renderCmp(){
+ var rows=[],keys=["makespan","avgLead","late","tard"];
+ Object.keys(RULE_NAMES).forEach(function(k){var r=run(k);if(r)rows.push({k:k,m:r.makespan,a:r.avgLead/60,l:r.late,t:r.tard/60})});
+ var t=$("cmp");
+ if(!rows.length){t.innerHTML="";return}
+ var best={m:Math.min.apply(null,rows.map(function(x){return x.m})),a:Math.min.apply(null,rows.map(function(x){return x.a})),l:Math.min.apply(null,rows.map(function(x){return x.l})),t:Math.min.apply(null,rows.map(function(x){return x.t}))};
+ var h="<tr><th>规则 Rule</th><th>完成时间 Finish</th><th>平均周期 Avg lead (h)</th><th>延误单数 Late</th><th>总延误 Tardiness (h)</th></tr>";
+ function c(v,b,txt){return "<td"+(Math.abs(v-b)<1e-6?" class='best'":"")+">"+txt+"</td>"}
+ rows.forEach(function(x){h+="<tr><td>"+RULE_NAMES[x.k]+($("rule").value===x.k?" ◀":"")+"</td>"+c(x.m,best.m,fmt(x.m))+c(x.a,best.a,f1(x.a))+c(x.l,best.l,x.l)+c(x.t,best.t,f1(x.t))+"</tr>"});
+ t.innerHTML=h;
+ var sp=Math.max.apply(null,rows.map(function(x){return x.a}))-best.a;
+ $("cmpnote").textContent="高亮 = 该列最优 best in column。各规则平均周期最大差距 max gap in avg lead time: "+f1(sp)+" h"+(sp<4?" — 差别很小：这条线的周期主要被工序之间的等待决定，而不是设备排队。Small: lead time is dominated by waiting between steps, not machine queues.":"");
+}
+function renderOrders(r){
+ var h="<tr><th>工单 Order</th><th>产品 Product</th><th>下达 Release</th><th>交期 Due</th><th>优先级 Pri</th><th>起始工序 Start at</th><th>完成 Finish</th><th>周期 Lead (h)</th><th>状态 Status</th><th></th></tr>";
+ var slack=(+$("slack").value||0)*DAY;
+ S.orders.forEach(function(o,i){
+  var s=r&&r.st[i],rt=routeOf(o.product);
+  h+="<tr><td>"+esc(o.wo)+(o.rush?" <span class='tag'>加急</span>":"")+"</td><td>"+esc(o.product)+"</td><td>"+fmtMs(o.relMs)+"</td><td>"+fmtMs(o.dueBase+slack)+"</td>"+
+  "<td><select data-p='"+i+"'>"+[1,2,3,4].map(function(n){return "<option"+(n===o.pri?" selected":"")+">"+n+"</option>"}).join("")+"</select></td>"+
+  "<td>"+esc(rt[o.startStep||0]?rt[o.startStep||0].p:"")+"</td><td>"+(s?fmt(s.comp):"")+"</td><td>"+(s?f1(s.lead/60):"")+"</td><td>"+(s?(s.late?"<span class='late'>延误 late "+f1(s.tard/60)+"h</span>":"<span class='ok'>按时 on time</span>"):"")+"</td><td><button data-x='"+i+"'>✕</button></td></tr>";
+ });
+ $("orders").innerHTML=h;
+ $("orders").querySelectorAll("select[data-p]").forEach(function(el){el.addEventListener("change",function(){S.orders[+el.getAttribute("data-p")].pri=+el.value;update()})});
+ $("orders").querySelectorAll("button[data-x]").forEach(function(el){el.addEventListener("click",function(){S.orders.splice(+el.getAttribute("data-x"),1);S.sel=-1;update()})});
+}
+function renderRoute(){
+ var p=M.products[+$("rtProd").value||0],opts=M.equipment.map(function(e){return e.id});
+ var h="<tr><th>#</th><th>工序 Process</th><th>设备 Equipment</th><th>时间 Median (min)</th><th>P90 (min)</th><th>等待 Wait before (min)</th></tr>";
+ p.route.forEach(function(s,i){
+  h+="<tr><td>"+(i+1)+"</td><td>"+esc(s.p)+"</td><td><select data-r='"+i+"' data-f='e'>"+opts.map(function(o){return "<option"+(o===s.e?" selected":"")+">"+o+"</option>"}).join("")+"</select></td>"+
+  ["m","m90","h"].map(function(f){return "<td><input type='number' min='0' step='1' data-r='"+i+"' data-f='"+f+"' value='"+(s[f]===undefined?30:s[f])+"'></td>"}).join("")+"</tr>";
+ });
+ $("route").innerHTML=h+"<tr><td colspan='6' class='note'>基于 "+p.samples+" 个历史工单 based on "+p.samples+" historical orders · 合计加工 total touch "+f1(sum(p.route.map(function(s){return s.m}))/60)+" h</td></tr>";
+ $("route").querySelectorAll("[data-r]").forEach(function(el){el.addEventListener("change",function(){var s=p.route[+el.getAttribute("data-r")],f=el.getAttribute("data-f");s[f]=f==="e"?el.value:Math.max(0,+el.value||0);update()})});
+}
+function renderEq(r){
+ var h="<tr><th>设备 Equipment</th><th>编号 ID</th><th>并行容量 Capacity</th><th>利用率 Utilization</th></tr>";
+ M.equipment.forEach(function(e,i){var u=r?(r.util[e.id]||0):0;
+  h+="<tr><td>"+esc(e.name)+"</td><td>"+e.id+"</td><td><input type='number' min='1' max='30' data-e='"+i+"' value='"+e.cap+"' style='width:70px'></td><td><div class='row' style='flex-wrap:nowrap'><div class='bar' style='width:120px'><i style='width:"+Math.round(u*100)+"%'></i></div>"+Math.round(u*100)+"%</div></td></tr>"});
+ $("eqt").innerHTML=h;
+ $("eqt").querySelectorAll("input[data-e]").forEach(function(el){el.addEventListener("change",function(){M.equipment[+el.getAttribute("data-e")].cap=Math.max(1,+el.value||1);update()})});
+}
+function update(){
+ applySettings();
+ var r=run($("rule").value);S.res=r;
+ renderKpis(r);renderGantt(r);renderOrders(r);renderEq(r);renderCmp();calibrate();
+ $("dnote").textContent=S.down?"当前停机 Active downtime: "+S.down.eq+" "+fmt(S.down.a)+" → "+fmt(S.down.b):"";
+ try{var l=sk();if(l)l.setItem("sim-rule",$("rule").value)}catch(e){}
+}
+function parseCsv(text){
+ var rows=[],row=[],cur="",q=false;
+ for(var i=0;i<text.length;i++){var c=text[i];
+  if(q){if(c==='"'){if(text[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}
+  else if(c==='"')q=true;else if(c===","){row.push(cur);cur=""}
+  else if(c==="\n"){row.push(cur);rows.push(row);row=[];cur=""}
+  else if(c!=="\r")cur+=c;
+ }
+ if(cur||row.length){row.push(cur);rows.push(row)}
+ return rows;
+}
+function importCsv(text){
+ text=text.replace(/^﻿/,"");
+ var lines=parseCsv(text).filter(function(r){return r.length>1||(r[0]&&r[0][0]!=="#")}).filter(function(r){return !(r[0]&&r[0][0]==="#")});
+ if(lines.length<2){$("csvwarn").textContent="文件是空的 File looks empty.";return}
+ var hd=lines[0],ix=function(n){return hd.indexOf(n)};
+ if(ix("wo")<0||ix("status")<0){$("csvwarn").textContent="不是 schedule_input.csv Not a schedule_input.csv file.";return}
+ var now=0,m=text.match(/asofMs=(\d+)/);now=m?+m[1]:Date.now();
+ var dt=new Date(now+8*3600000);$("start").value=dt.getUTCFullYear()+"-"+("0"+(dt.getUTCMonth()+1)).slice(-2)+"-"+("0"+dt.getUTCDate()).slice(-2);
+ applySettings();
+ var out=[],unk={},stats={DONE:0,ABORTED:0},fb=M.products[0].name;
+ lines.slice(1).forEach(function(r){
+  var st=r[ix("status")];
+  if(st==="DONE"||st==="ABORTED"){stats[st]++;return}
+  if(st!=="PRINTED"&&st!=="INPROD")return;
+  var nm=(r[ix("productName")]||"").trim(),prod=null;
+  M.products.forEach(function(p){if(p.name===nm)prod=p.name});
+  if(!prod){M.products.forEach(function(p){if(nm&&!prod&&(nm.indexOf(p.name)===0||p.name.indexOf(nm)===0))prod=p.name})}
+  if(!prod){unk[nm||"(blank)"]=(unk[nm||"(blank)"]||0)+1;prod=fb}
+  var planned=+r[ix("plannedMs")]||0,pri=+r[ix("pri")]||3,rt=routeOf(prod),step=0,cp=ix("currentProcess")>=0?(r[ix("currentProcess")]||"").trim():"";
+  if(st==="INPROD"&&cp){for(var k=0;k<rt.length;k++){var a=rt[k].p.slice(0,6);if(cp.indexOf(a)>=0||rt[k].p.indexOf(cp.slice(0,6))>=0){step=k;break}}}
+  var rel=st==="INPROD"?now:Math.max(planned||now,now);
+  out.push({wo:r[ix("wo")],product:prod,relMs:rel,dueBase:planned||rel,pri:pri,startStep:step,rush:false});
+ });
+ if(!out.length){$("csvwarn").textContent="没有待排工单（只有已完成/中止）No open orders in the file.";return}
+ S.orders=out;S.source="csv";S.sel=-1;
+ $("srctag").textContent="MES 数据 from MES · 开放工单 open "+out.length+" · 已完成 done "+stats.DONE+" · 中止 aborted "+stats.ABORTED;
+ var ks=Object.keys(unk);$("csvwarn").textContent=ks.length?"这些产品没有历史工艺路线，暂用 "+fb+" 的路线 No route for: "+ks.map(function(k){return k+" ("+unk[k]+")"}).join(", ")+" — using the default route.":"";
+ update();
+}
+function init(){
+ var rs=$("rule");Object.keys(RULE_NAMES).forEach(function(k){rs.innerHTML+="<option value='"+k+"'>"+RULE_NAMES[k]+"</option>"});
+ rs.value="edd";try{var l=sk(),v=l&&l.getItem("sim-rule");if(v&&RULE_NAMES[v])rs.value=v}catch(e){}
+ var d=new Date(Date.now()+8*3600000),dow=d.getUTCDay(),add=(8-dow)%7;
+ var m=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()+(dow===1?0:add)));
+ $("start").value=m.getUTCFullYear()+"-"+("0"+(m.getUTCMonth()+1)).slice(-2)+"-"+("0"+m.getUTCDate()).slice(-2);
+ var po=M.products.map(function(p,i){return "<option value='"+i+"'>"+esc(p.name)+"</option>"}).join("");
+ $("rtProd").innerHTML=po;$("rProd").innerHTML=po;
+ $("dEq").innerHTML=M.equipment.map(function(e){return "<option value='"+e.id+"'>"+esc(e.name)+" "+e.id+"</option>"}).join("");
+ var cs=M.totals;
+ $("chips").innerHTML=[["产品 Products",cs.products],["设备 Equipment",cs.equipment],["历史工单 Past orders",cs.workOrders],["工序记录 Step records",cs.steps],["全部工单周期中位数 Median lead (all)",M.actual.medianLeadH+" h"]].map(function(x){return "<span class='chip'>"+x[0]+" <b>"+x[1]+"</b></span>"}).join("")+"<span class='chip'>"+esc(M.source)+"</span>";
+ applySettings();setSample();
+ ["rule","days","openH","closeH","p90","tf","hf","slack","zoom"].forEach(function(id){$(id).addEventListener("input",update)});
+ $("start").addEventListener("change",function(){if(S.source==="sample")setSample();update()});
+ $("rtProd").addEventListener("change",renderRoute);
+ $("rtReset").addEventListener("click",function(){var i=+$("rtProd").value;M.products[i].route=JSON.parse(JSON.stringify(M0.products[i].route));update();renderRoute()});
+ $("sample").addEventListener("click",function(){setSample();S.sel=-1;update()});
+ $("csv").addEventListener("change",function(e){var f=e.target.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){importCsv(String(rd.result))};rd.readAsText(f,"utf-8")});
+ $("dGo").addEventListener("click",function(){var a=(+$("dDay").value||0)*1440+(+$("dHr").value||0)*60;S.down={eq:$("dEq").value,a:a,b:a+(+$("dLen").value||0)*60};update()});
+ $("dClr").addEventListener("click",function(){S.down=null;update()});
+ $("rGo").addEventListener("click",function(){applySettings();var p=M.products[+$("rProd").value].name,rel=T0+((+$("rDay").value||0)*1440+8*60)*60000;S.rush++;S.orders.push({wo:"加急 RUSH-"+S.rush,product:p,relMs:rel,dueBase:rel-(+$("slack").value||0)*DAY+2*DAY,pri:1,startStep:0,rush:true});update()});
+ update();renderRoute();
+}
+init();
+})();
+</script>
