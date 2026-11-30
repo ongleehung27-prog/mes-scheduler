@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>工序排程模拟器 · Process Scheduling Simulator</title>
+<title>每日排程与生产看板 · Process Scheduling Dashboard</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 :root{
@@ -12,7 +12,7 @@
   --grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);
   --shadow:0 1px 2px rgba(0,0,0,.04),0 2px 8px rgba(0,0,0,.04);
   --accent:#2a78d6;--accent-fg:#fff;--accent-wash:rgba(42,120,214,.10);
-  --good:#0ca30c;--warn:#fab219;--bad:#d03b3b;
+  --good:#0ca30c;--warn:#d9822b;--bad:#d03b3b;
   --closed:rgba(11,11,11,.05);
   --c0:#2a78d6;--c1:#eb6834;--c2:#1baf7a;--c3:#eda100;--c4:#c94072;--c5:#0ca30c;--c6:#7c6fe0;--c7:#d03b3b;
 }
@@ -47,7 +47,7 @@ body{
   -webkit-font-smoothing:antialiased;
 }
 .wrap{
-  max-width:1440px;margin:0 auto;padding:20px 24px 48px;
+  max-width:1440px;margin:0 auto;padding:18px 24px 48px;
   padding-left:max(24px,env(safe-area-inset-left,0px));
   padding-right:max(24px,env(safe-area-inset-right,0px));
 }
@@ -56,12 +56,33 @@ body{
 /* Header */
 header.top{
   display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:12px;
-  margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--grid);
+  margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--grid);
 }
 header.top h1{font-size:21px;font-weight:650;margin:0 0 2px;letter-spacing:-.01em}
 header.top h1 span{font-weight:400;color:var(--muted);font-size:15px;margin-left:6px}
 .sub{color:var(--ink2);margin:0;font-size:13px}
 .top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* Multi-select product filter bar */
+.filter-bar{
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px;
+  background:var(--surface);border:1px solid var(--border);border-radius:10px;
+  padding:10px 14px;margin-bottom:16px;box-shadow:var(--shadow);
+}
+.filter-label{font-size:12.5px;font-weight:600;color:var(--ink2);margin-right:4px}
+.mpill{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 11px;border-radius:999px;border:1px solid var(--axis);
+  background:var(--raised);color:var(--ink2);font-size:12.5px;cursor:pointer;
+  user-select:none;transition:all .12s;
+}
+.mpill:hover{border-color:var(--accent);color:var(--ink)}
+.mpill.on{background:var(--accent-wash);border-color:var(--accent);color:var(--ink);font-weight:600}
+.mpill .chk{
+  width:13px;height:13px;border-radius:3px;border:1.5px solid var(--axis);
+  display:inline-flex;align-items:center;justify-content:center;font-size:10px;line-height:1;
+}
+.mpill.on .chk{background:var(--accent);border-color:var(--accent);color:#fff}
 
 /* Shift drawer */
 .drawer{
@@ -71,8 +92,8 @@ header.top h1 span{font-weight:400;color:var(--muted);font-size:15px;margin-left
 }
 .drawer.open{display:flex}
 
-/* Layout */
-.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+/* Panels & Layouts */
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
 .panel{
   background:var(--surface);border:1px solid var(--border);border-radius:12px;
   padding:16px 18px;margin-bottom:16px;box-shadow:var(--shadow);min-width:0;
@@ -89,6 +110,16 @@ header.top h1 span{font-weight:400;color:var(--muted);font-size:15px;margin-left
   font-size:12px;font-weight:700;
 }
 .hint{font-size:12px;color:var(--muted);font-weight:400}
+
+/* KPIs */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.kpi{
+  background:var(--surface);border:1px solid var(--border);border-radius:12px;
+  padding:12px 14px;box-shadow:var(--shadow);min-width:0;
+}
+.kpi .l{font-size:12px;color:var(--muted)}
+.kpi .val{font-size:23px;font-weight:650;line-height:1.25;margin:3px 0 2px}
+.kpi .val small{font-size:13px;font-weight:500;color:var(--ink2);margin-left:3px}
 
 /* Form controls */
 .form-row{
@@ -135,17 +166,8 @@ input[type=number]{width:66px;font-variant-numeric:tabular-nums}
   color:var(--ink);white-space:nowrap;
 }
 .flow-step b{color:var(--accent);font-size:11px}
+.flow-step.linked{border-color:var(--accent);background:var(--accent-wash)}
 .flow-arrow{color:var(--muted);font-size:11px}
-
-/* KPIs */
-.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
-.kpi{
-  background:var(--surface);border:1px solid var(--border);border-radius:12px;
-  padding:12px 14px;box-shadow:var(--shadow);min-width:0;
-}
-.kpi .l{font-size:12px;color:var(--muted)}
-.kpi .val{font-size:23px;font-weight:650;line-height:1.25;margin:3px 0 2px}
-.kpi .val small{font-size:13px;font-weight:500;color:var(--ink2);margin-left:3px}
 
 /* Tables */
 .tablebox{overflow:auto;max-width:100%}
@@ -166,11 +188,13 @@ td input,td select{padding:2px 5px;font-size:12px}
 .tag.bad{border-color:var(--bad);color:var(--bad)}
 .tag.good{border-color:var(--good);color:var(--good)}
 .tag.rush{border-color:var(--warn);color:var(--warn);font-weight:600}
+.tag.batch{border-color:#d9822b;color:#d9822b;background:rgba(217,130,43,.09)}
+.tag.link{border-color:var(--accent);color:var(--accent);background:var(--accent-wash)}
 .late{color:var(--bad);font-weight:600}.ok{color:var(--good);font-weight:600}
 
 /* Gantt */
 .gwrap{display:flex;border:1px solid var(--axis);border-radius:8px;overflow:hidden;background:var(--raised)}
-.glab{flex:none;width:190px;border-right:1px solid var(--axis);background:var(--surface)}
+.glab{flex:none;width:210px;border-right:1px solid var(--axis);background:var(--surface)}
 .gscroll{overflow-x:auto;flex:1;min-width:0}
 svg text{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
 .segbar{cursor:pointer;stroke:var(--raised);stroke-width:.75;transition:opacity .12s}
@@ -200,7 +224,7 @@ svg text{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
   .wrap{padding:14px 14px 36px}
   .two{grid-template-columns:1fr}
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .glab{width:110px}
+  .glab{width:135px}
 }
 </style>
 </head>
@@ -209,8 +233,8 @@ svg text{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
 
 <header class="top">
   <div>
-    <h1>工序排程模拟器 <span>Process Scheduling Simulator</span></h1>
-    <p class="sub">ERP 工单自动拆片（-01, -02…）→ 按各产品 Process Flow 模拟排程</p>
+    <h1>每日排程与生产看板 <span>Daily Scheduling Dashboard</span></h1>
+    <p class="sub">早会工作安排看板 · 支持多产品筛选、一炉次合并、连续工序绑定（不隔开）</p>
   </div>
   <div class="top-actions">
     <button class="btn sm" id="shiftToggle" type="button">⚙ 班次与规则：<span id="shiftSummary">周一至五 7:00–23:00 · 交期优先</span></button>
@@ -247,12 +271,54 @@ svg text{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
   </label>
 </div>
 
-<!-- STEP 1: ERP ORDERS & PROCESS FLOW -->
+<!-- MULTI-SELECT PRODUCT FILTER -->
+<div class="filter-bar">
+  <span class="filter-label">产品筛选（可多选）：</span>
+  <div class="row" id="prodFilterPills"></div>
+  <button class="btn sm" id="prodAllBtn" type="button">全选</button>
+  <button class="btn sm" id="prodNoneBtn" type="button">清空</button>
+</div>
+
+<!-- KPIs -->
+<div class="kpis" id="kpis"></div>
+
+<!-- 1. DAILY MEETING DASHBOARD -->
+<section class="panel">
+  <div class="panel-head">
+    <h2><span class="step-badge">1</span> 每日早会工作安排看板 <span class="hint">按时间顺序列出当天要做的每一项工序 / 炉次</span></h2>
+    <div class="row">
+      <button class="btn sm" id="prevDayBtn" type="button">◀ 前一天</button>
+      <div class="seg" id="dayPills" style="margin-bottom:0"></div>
+      <button class="btn sm" id="nextDayBtn" type="button">后一天 ▶</button>
+    </div>
+  </div>
+  <div class="tablebox" style="max-height:360px">
+    <table id="dailyTable"></table>
+  </div>
+</section>
+
+<!-- 2. PROCESS FLOW GANTT -->
+<section class="panel">
+  <div class="panel-head">
+    <h2><span class="step-badge">2</span> 排程甘特图 · Process Flow 视角 <span class="hint">左边为 Process Flow · 🔥=一炉次合并 · 🔗=连着做不隔开 · 横向显示每小时</span></h2>
+    <label class="f" style="flex-direction:row;align-items:center;gap:8px">
+      <span>缩放</span>
+      <input type="range" id="zoom" min="8" max="72" step="2" value="28" style="width:140px">
+    </label>
+  </div>
+  <div class="gwrap">
+    <div class="glab" id="glab"></div>
+    <div class="gscroll" id="gsc"></div>
+  </div>
+  <div class="legend" id="legend"></div>
+  <div class="selbanner" id="seldetail"></div>
+</section>
+
+<!-- 3. ERP ORDERS & PRODUCT PROCESS FLOW -->
 <div class="two">
-  <!-- LEFT: ERP ORDERS -->
   <section class="panel">
     <div class="panel-head">
-      <h2><span class="step-badge">1</span> ERP 工单列表 <span class="hint" id="ordCountHint"></span></h2>
+      <h2><span class="step-badge">3</span> ERP 工单列表 <span class="hint" id="ordCountHint"></span></h2>
       <div class="row">
         <button class="btn sm" id="sampleBtn" type="button">示例数据</button>
         <button class="btn sm" id="clearBtn" type="button">清空</button>
@@ -264,19 +330,19 @@ svg text{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
         <input type="text" id="newErp" value="R02126112702-GX167" style="width:155px">
       </label>
       <label class="f">产品
-        <select id="newProd" style="max-width:160px"></select>
+        <select id="newProd" style="max-width:155px"></select>
       </label>
       <label class="f">片数
-        <input type="number" id="newQty" min="1" max="50" value="5" style="width:56px">
+        <input type="number" id="newQty" min="1" max="50" value="5" style="width:54px">
       </label>
       <label class="f">下达日期
-        <input type="date" id="newRel" style="width:128px">
+        <input type="date" id="newRel" style="width:126px">
       </label>
       <label class="f">交期(天后)
-        <input type="number" id="newDueDays" min="1" max="60" value="5" style="width:62px">
+        <input type="number" id="newDueDays" min="1" max="60" value="5" style="width:60px">
       </label>
       <label class="f">优先级
-        <select id="newPri" style="width:72px">
+        <select id="newPri" style="width:70px">
           <option value="2">普通</option>
           <option value="1">加急</option>
         </select>
@@ -285,15 +351,14 @@ svg text{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
     </div>
 
     <p class="warn" id="csvwarn"></p>
-    <div class="tablebox" style="max-height:380px">
+    <div class="tablebox" style="max-height:360px">
       <table id="erpTable"></table>
     </div>
   </section>
 
-  <!-- RIGHT: PROCESS FLOW -->
   <section class="panel">
     <div class="panel-head">
-      <h2><span class="step-badge">2</span> 产品 Process Flow <span class="hint">每个产品独立工艺路线</span></h2>
+      <h2><span class="step-badge">4</span> 产品 Process Flow <span class="hint">可设置「一炉次」与「连做」</span></h2>
       <div class="row">
         <button class="btn sm" id="addProdBtn" type="button">+ 新建产品</button>
         <button class="btn sm" id="rtResetBtn" type="button">恢复默认</button>
@@ -313,117 +378,114 @@ svg text{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
   </section>
 </div>
 
-<!-- STEP 2: SCHEDULE OUTPUT & GANTT -->
-<div class="kpis" id="kpis"></div>
-
-<section class="panel">
-  <div class="panel-head">
-    <h2><span class="step-badge">3</span> 排程甘特图 · 工单与工序进度 <span class="hint">左边为 Process Flow 工序顺序 · 横向显示每小时排程 · 点击色块高亮整张 ERP 工单</span></h2>
-    <label class="f" style="flex-direction:row;align-items:center;gap:8px">
-      <span>缩放</span>
-      <input type="range" id="zoom" min="8" max="72" step="2" value="28" style="width:140px">
-    </label>
-  </div>
-  <div class="gwrap">
-    <div class="glab" id="glab"></div>
-    <div class="gscroll" id="gsc"></div>
-  </div>
-  <div class="legend" id="legend"></div>
-  <div class="selbanner" id="seldetail"></div>
-</section>
-
-<section class="panel">
-  <div class="panel-head">
-    <h2>完工时间表 · ERP 工单汇总 <span class="hint">点击行可在上方甘特图高亮该工单</span></h2>
-  </div>
-  <div class="tablebox" style="max-height:320px">
-    <table id="summaryTable"></table>
-  </div>
-</section>
-
 </div>
 <div class="tip" id="tip"></div>
 
 <script>
+/* Batch furnace steps & continuous no-break links */
+var BATCH_STEPS = {
+  "NiO":true, "NiO2":true,
+  "PVK--蒸发制备":true, "PVK--蒸发设备制备":true,
+  "C60--evaporation":true,
+  "SnO2-ALD制备":true,
+  "ITO--PVD":true,
+  "Ni --- PVD":true
+};
+var LINK_PAIRS = [
+  ["Post P1 clean", "NiO2"],
+  ["Post P1 clean", "NiO"],
+  ["P2激光划线", "ITO--PVD"],
+  ["ITO--PVD", "Ni --- PVD"],
+  ["P3+P4 laser", "合片封装/层压"],
+  ["P3+P4  laser scribing", "合片封装 + 层压机合片 (300)"]
+];
+
+function applyDefaultFlags(products){
+  products.forEach(function(prod){
+    prod.route.forEach(function(stp, idx){
+      if(stp.batch===undefined) stp.batch = !!BATCH_STEPS[stp.p];
+      if(stp.linkPrev===undefined){
+        var prev = idx>0 ? prod.route[idx-1].p : null;
+        stp.linkPrev = !!(prev && LINK_PAIRS.some(function(pair){return pair[0]===prev && pair[1]===stp.p}));
+      }
+      if(stp.linkPrev) stp.h = 0;
+    });
+  });
+}
+
 var M = {
   equipment: [
-    {id:"EQ-0010", name:"激光 Laser (P1/P3P4)", cap:1},
-    {id:"EQ-0007", name:"清洗 Clean", cap:6},
-    {id:"EQ-0013", name:"PVD 溅射 PVD", cap:5},
-    {id:"EQ-0060", name:"超声波喷涂 Spray", cap:5},
-    {id:"EQ-0062", name:"静电喷涂 E-spray", cap:2},
-    {id:"EQ-0012", name:"蒸发 Evaporation", cap:5},
-    {id:"EQ-0014", name:"ALD 原子层沉积", cap:5},
-    {id:"EQ-0026", name:"P2 激光 P2 Laser", cap:1},
-    {id:"LAM", name:"合片/层压 Lamination", cap:5},
-    {id:"EQ-0027", name:"激光切片 Slicing", cap:1},
-    {id:"EQ-0028", name:"EL/PL 检测", cap:1}
+    {id:"EQ-0010", cap:1}, {id:"EQ-0007", cap:6}, {id:"EQ-0013", cap:5},
+    {id:"EQ-0060", cap:5}, {id:"EQ-0062", cap:2}, {id:"EQ-0012", cap:5},
+    {id:"EQ-0014", cap:5}, {id:"EQ-0026", cap:1}, {id:"LAM", cap:5},
+    {id:"EQ-0027", cap:1}, {id:"EQ-0028", cap:1}
   ],
   products: [
     {name:"210*105 mm", route:[
       {p:"P1 Laser", e:"EQ-0010", m:6, h:104},
       {p:"Post P1 clean", e:"EQ-0007", m:15, h:515},
-      {p:"NiO2", e:"EQ-0013", m:38, h:64},
+      {p:"NiO2", e:"EQ-0013", m:38, h:0, batch:true, linkPrev:true},
       {p:"超声波喷涂 Spray", e:"EQ-0060", m:11, h:131},
-      {p:"PVK--蒸发制备", e:"EQ-0012", m:131, h:466},
-      {p:"C60--evaporation", e:"EQ-0012", m:47, h:244},
-      {p:"SnO2-ALD制备", e:"EQ-0014", m:110, h:13},
+      {p:"PVK--蒸发制备", e:"EQ-0012", m:131, h:466, batch:true},
+      {p:"C60--evaporation", e:"EQ-0012", m:47, h:244, batch:true},
+      {p:"SnO2-ALD制备", e:"EQ-0014", m:110, h:13, batch:true},
       {p:"P2激光划线", e:"EQ-0026", m:16, h:49},
-      {p:"ITO--PVD", e:"EQ-0013", m:29, h:92},
-      {p:"Ni --- PVD", e:"EQ-0013", m:16, h:0},
+      {p:"ITO--PVD", e:"EQ-0013", m:29, h:0, batch:true, linkPrev:true},
+      {p:"Ni --- PVD", e:"EQ-0013", m:16, h:0, batch:true, linkPrev:true},
       {p:"P3+P4 laser", e:"EQ-0010", m:9, h:52},
-      {p:"合片封装/层压", e:"LAM", m:16, h:36}
+      {p:"合片封装/层压", e:"LAM", m:16, h:0, linkPrev:true}
     ]},
     {name:"210*105 mm 玻璃", route:[
       {p:"P1 Laser", e:"EQ-0010", m:6, h:62},
       {p:"Post P1 clean", e:"EQ-0007", m:12, h:1070},
-      {p:"NiO2", e:"EQ-0013", m:36, h:41},
+      {p:"NiO2", e:"EQ-0013", m:36, h:0, batch:true, linkPrev:true},
       {p:"超声波喷涂 Spray", e:"EQ-0060", m:26, h:888},
       {p:"PVK--静电喷涂", e:"EQ-0062", m:82, h:243},
-      {p:"C60--evaporation", e:"EQ-0012", m:48, h:281},
-      {p:"SnO2-ALD制备", e:"EQ-0014", m:106, h:124},
+      {p:"C60--evaporation", e:"EQ-0012", m:48, h:281, batch:true},
+      {p:"SnO2-ALD制备", e:"EQ-0014", m:106, h:124, batch:true},
       {p:"P2激光划线", e:"EQ-0026", m:19, h:112},
-      {p:"ITO--PVD", e:"EQ-0013", m:28, h:40},
-      {p:"Ni --- PVD", e:"EQ-0013", m:12, h:0},
+      {p:"ITO--PVD", e:"EQ-0013", m:28, h:0, batch:true, linkPrev:true},
+      {p:"Ni --- PVD", e:"EQ-0013", m:12, h:0, batch:true, linkPrev:true},
       {p:"P3+P4 laser", e:"EQ-0010", m:8, h:66},
-      {p:"合片封装/层压", e:"LAM", m:15, h:37}
+      {p:"合片封装/层压", e:"LAM", m:15, h:0, linkPrev:true}
     ]},
     {name:"R021-NiO for test", route:[
       {p:"Post P1 clean", e:"EQ-0007", m:7, h:127},
-      {p:"NiO2", e:"EQ-0013", m:33, h:38}
+      {p:"NiO2", e:"EQ-0013", m:33, h:0, batch:true, linkPrev:true}
     ]},
     {name:"S333-Space-ITO 210*105", route:[
       {p:"P1 Laser", e:"EQ-0010", m:5, h:32},
       {p:"Post P1 clean", e:"EQ-0007", m:16, h:866},
-      {p:"NiO2", e:"EQ-0013", m:36, h:106},
+      {p:"NiO2", e:"EQ-0013", m:36, h:0, batch:true, linkPrev:true},
       {p:"超声波喷涂 Spray", e:"EQ-0060", m:119, h:241},
-      {p:"C60--evaporation", e:"EQ-0012", m:43, h:261},
-      {p:"SnO2-ALD制备", e:"EQ-0014", m:110, h:425},
+      {p:"C60--evaporation", e:"EQ-0012", m:43, h:261, batch:true},
+      {p:"SnO2-ALD制备", e:"EQ-0014", m:110, h:425, batch:true},
       {p:"P2激光划线", e:"EQ-0026", m:8, h:23},
-      {p:"ITO--PVD", e:"EQ-0013", m:7, h:99},
-      {p:"Ni --- PVD", e:"EQ-0013", m:25, h:0},
+      {p:"ITO--PVD", e:"EQ-0013", m:7, h:0, batch:true, linkPrev:true},
+      {p:"Ni --- PVD", e:"EQ-0013", m:25, h:0, batch:true, linkPrev:true},
       {p:"P3+P4 laser", e:"EQ-0010", m:5, h:40},
-      {p:"合片封装/层压", e:"LAM", m:14, h:12}
+      {p:"合片封装/层压", e:"LAM", m:14, h:0, linkPrev:true}
     ]},
     {name:"R020-Tandem-52.5*52.5mm", route:[
-      {p:"PVK--蒸发制备", e:"EQ-0012", m:204, h:791},
-      {p:"C60--evaporation", e:"EQ-0012", m:45, h:449},
-      {p:"SnO2-ALD制备", e:"EQ-0014", m:104, h:14},
-      {p:"ITO--PVD", e:"EQ-0013", m:16, h:268},
+      {p:"PVK--蒸发制备", e:"EQ-0012", m:204, h:791, batch:true},
+      {p:"C60--evaporation", e:"EQ-0012", m:45, h:449, batch:true},
+      {p:"SnO2-ALD制备", e:"EQ-0014", m:104, h:14, batch:true},
+      {p:"ITO--PVD", e:"EQ-0013", m:16, h:268, batch:true},
       {p:"AG-Ebeam (二次)", e:"EQ-0012", m:96, h:1002}
     ]},
     {name:"Z01-ALL-PVSK-5.5cm*5.5cm", route:[
-      {p:"NiO2", e:"EQ-0013", m:34, h:42},
+      {p:"NiO2", e:"EQ-0013", m:34, h:42, batch:true},
       {p:"P1.5 Laser", e:"EQ-0010", m:17, h:232},
-      {p:"C60--evaporation", e:"EQ-0012", m:52, h:86},
-      {p:"SnO2-ALD制备", e:"EQ-0014", m:114, h:233},
+      {p:"C60--evaporation", e:"EQ-0012", m:52, h:86, batch:true},
+      {p:"SnO2-ALD制备", e:"EQ-0014", m:114, h:233, batch:true},
       {p:"P2激光划线", e:"EQ-0026", m:58, h:41},
-      {p:"ITO--PVD", e:"EQ-0013", m:12, h:17},
-      {p:"Ni --- PVD", e:"EQ-0013", m:23, h:0},
+      {p:"ITO--PVD", e:"EQ-0013", m:12, h:0, batch:true, linkPrev:true},
+      {p:"Ni --- PVD", e:"EQ-0013", m:23, h:0, batch:true, linkPrev:true},
       {p:"P3+P4 laser", e:"EQ-0010", m:24, h:140}
     ]}
   ]
 };
+applyDefaultFlags(M.products);
 
 var P = {openH:7, closeH:23, days:[0,1,1,1,1,1,0], dow0:1};
 function nextOpen(t){
@@ -438,14 +500,16 @@ function nextOpen(t){
   }
   return t;
 }
-function openMinutesBetween(a,b){
-  var s=0;
-  for(var d=Math.floor(a/1440);d*1440<b;d++){
-    if(!P.days[(P.dow0+d)%7])continue;
-    var o=Math.max(a,d*1440+P.openH*60), c=Math.min(b,d*1440+P.closeH*60);
-    if(c>o)s+=c-o;
+/* Ensure a continuous linked chain can finish before closeH if it fits within a single shift */
+function nextOpenForChain(t, chainMin){
+  var shiftLen=(P.closeH-P.openH)*60;
+  for(var i=0;i<500;i++){
+    t=nextOpen(t);
+    var d=Math.floor(t/1440), c=d*1440+P.closeH*60;
+    if(chainMin>=shiftLen || t+chainMin<=c+1e-6) return t;
+    t=c;
   }
-  return s;
+  return t;
 }
 function addOpen(t,m){
   t=nextOpen(t);
@@ -465,10 +529,25 @@ var RULES={
   edd:function(s){return [s.j.due,s.i]},
   pri:function(s){return [s.j.pri,s.j.due,s.i]}
 };
+
+/*
+  Enhanced simulation engine:
+  - Supports 一炉次 (batch:true): pieces sharing the same step & ready together (or in the same ERP order) run together in ONE furnace batch!
+  - Supports 连做 (linkPrev:true): zero wait between linked steps + ensures linked chain fits within shift without overnight gap.
+*/
+function linkedChainDur(route, stepIdx){
+  var d=Math.max(1, route[stepIdx].m||10);
+  for(var k=stepIdx+1;k<route.length;k++){
+    if(!route[k].linkPrev)break;
+    d+=Math.max(1, route[k].m||10);
+  }
+  return d;
+}
+
 function simulate(jobs,caps,rule){
-  var slots={}, busy={};
+  var slots={};
   Object.keys(caps).forEach(function(k){
-    slots[k]=[]; busy[k]=0;
+    slots[k]=[];
     for(var i=0;i<Math.max(1,caps[k]);i++)slots[k].push(0);
   });
   var st=jobs.map(function(j,i){
@@ -480,10 +559,10 @@ function simulate(jobs,caps,rule){
     if(!st[n].done)left++;
     for(k=0;k<st[n].j.route.length;k++){
       var eq0=st[n].j.route[k].e||st[n].j.route[k].p;
-      if(!slots[eq0]){slots[eq0]=[0,0,0,0,0];busy[eq0]=0;caps[eq0]=5;}
+      if(!slots[eq0]){slots[eq0]=[0,0,0,0,0];caps[eq0]=5;}
     }
   }
-  var rf=RULES[rule]||RULES.edd, guard=0;
+  var rf=RULES[rule]||RULES.edd, guard=0, batchSeq=0;
   while(left>0&&guard++<3000000){
     var cand={};
     for(n=0;n<st.length;n++){
@@ -504,21 +583,69 @@ function simulate(jobs,caps,rule){
       var v=rf(c);
       if(pick===null||cmpArr(v,pv)<0){pick=c;pv=v;}
     }
-    var arr=slots[bestE], si=-1;
-    for(k=0;k<arr.length;k++){
-      if(arr[k]<=bestT&&(si<0||arr[k]>arr[si]))si=k;
+    var stp=pick.j.route[pick.step], dur=Math.max(1,stp.m||10);
+    var chainDur=linkedChainDur(pick.j.route, pick.step);
+    var startT=nextOpenForChain(bestT, chainDur);
+
+    if(stp.batch){
+      /* Furnace batch: gather all pieces ready for this exact step (or same ERP order finishing within 90m) up to cap */
+      var batchCap=Math.max(5, caps[bestE]||5);
+      var group=[pick];
+      for(n=0;n<st.length&&group.length<batchCap;n++){
+        var c2=st[n];
+        if(c2===pick||c2.done)continue;
+        var stp2=c2.j.route[c2.step];
+        if(stp2.p===stp.p && (stp2.e||stp2.p)===bestE && c2.ready<=startT+1e-6){
+          group.push(c2);
+        }
+      }
+      /* If same ERP order has remaining pieces arriving shortly (e.g., from upstream serial laser), wait briefly so they co-batch in 1 furnace */
+      var erpPending=[];
+      for(n=0;n<st.length;n++){
+        var c3=st[n];
+        if(c3.done||group.indexOf(c3)>=0)continue;
+        if(c3.j.erp===pick.j.erp && c3.j.route[c3.step] && c3.j.route[c3.step].p===stp.p && c3.ready<=startT+120){
+          erpPending.push(c3);
+        }
+      }
+      erpPending.sort(function(a,b){return a.ready-b.ready});
+      erpPending.forEach(function(c3){
+        if(group.length<batchCap){group.push(c3); if(c3.ready>startT)startT=nextOpenForChain(c3.ready, chainDur);}
+      });
+
+      var end=startT+dur;
+      batchSeq++;
+      var bid="B"+batchSeq;
+      /* Update all slots used (1 furnace run occupies the furnace) */
+      slots[bestE][0]=end;
+      group.forEach(function(mem){
+        var ms=mem.j.route[mem.step];
+        mem.segs.push({e:bestE, s:startT, t:end, step:mem.step, p:ms.p, batch:true, batchId:bid, linkPrev:!!ms.linkPrev});
+        mem.step++;
+        if(mem.step<mem.j.route.length){
+          var nx=mem.j.route[mem.step];
+          mem.ready=nx.linkPrev ? end : addOpen(end, nx.h===undefined?30:nx.h);
+        }
+        mem.comp=end;
+        if(mem.step>=mem.j.route.length){mem.done=true;left--;}
+      });
+    }else{
+      var arr=slots[bestE], si=-1;
+      for(k=0;k<arr.length;k++){
+        if(arr[k]<=startT&&(si<0||arr[k]>arr[si]))si=k;
+      }
+      if(si<0)si=0;
+      var end=startT+dur;
+      arr[si]=end;
+      pick.segs.push({e:bestE, s:startT, t:end, step:pick.step, p:stp.p, batch:false, linkPrev:!!stp.linkPrev});
+      pick.step++;
+      if(pick.step<pick.j.route.length){
+        var nx=pick.j.route[pick.step];
+        pick.ready=nx.linkPrev ? end : addOpen(end, nx.h===undefined?30:nx.h);
+      }
+      pick.comp=end;
+      if(pick.step>=pick.j.route.length){pick.done=true;left--;}
     }
-    if(si<0)si=0;
-    var stp=pick.j.route[pick.step], dur=Math.max(1,stp.m||10), end=bestT+dur;
-    arr[si]=end; busy[bestE]+=dur;
-    pick.segs.push({e:bestE, lane:si, s:bestT, t:end, step:pick.step, p:stp.p});
-    pick.step++;
-    if(pick.step<pick.j.route.length){
-      var nx=pick.j.route[pick.step];
-      pick.ready=addOpen(end, nx.h===undefined?30:nx.h);
-    }
-    pick.comp=end;
-    if(pick.step>=pick.j.route.length){pick.done=true;left--;}
   }
   var makespan=0, first=Infinity, cnt=0, leadSum=0;
   st.forEach(function(s){
@@ -531,26 +658,25 @@ function simulate(jobs,caps,rule){
     }
   });
   if(first===Infinity)first=0;
-  var util={}, openMin=Math.max(1,openMinutesBetween(first,makespan));
-  Object.keys(caps).forEach(function(k2){util[k2]=Math.min(1,busy[k2]/(caps[k2]*openMin))});
-  return {st:st, makespan:makespan, first:first, count:cnt, avgLead:cnt?leadSum/cnt:0, util:util};
+  return {st:st, makespan:makespan, first:first, count:cnt, avgLead:cnt?leadSum/cnt:0};
 }
 
 (function(){
 var M0=JSON.parse(JSON.stringify(M)), DAY=86400000, $=function(id){return document.getElementById(id)};
 var COLORS=["var(--c0)","var(--c1)","var(--c2)","var(--c3)","var(--c4)","var(--c5)","var(--c6)","var(--c7)"];
-var S={erps:[], expanded:{}, selErp:null, selPiece:null, res:null, prodIdx:0};
+var S={erps:[], expanded:{}, selErp:null, res:null, prodIdx:0, selectedProds:{}, selDay:0};
 var T0=0;
+M.products.forEach(function(p){S.selectedProds[p.name]=true});
 
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function f1(x){return (Math.round(x*10)/10).toFixed(1)}
 function sum(a){return a.reduce(function(x,y){return x+y},0)}
 function pad2(n){return n<10?"0"+n:""+n}
 function prodIndex(n){for(var i=0;i<M.products.length;i++)if(M.products[i].name===n)return i;return 0}
-function eqName(id){var e=M.equipment.filter(function(q){return q.id===id})[0];return e?e.name:id}
 function dateToMs(str){var v=str.split("-");return Date.UTC(+v[0],+v[1]-1,+v[2])-8*3600000}
 function msToDate(ms){var d=new Date(ms+8*3600000);return d.getUTCFullYear()+"-"+pad2(d.getUTCMonth()+1)+"-"+pad2(d.getUTCDate())}
 function fmt(min){var d=new Date(T0+min*60000+8*3600000);return pad2(d.getUTCMonth()+1)+"-"+pad2(d.getUTCDate())+" "+pad2(d.getUTCHours())+":"+pad2(d.getUTCMinutes())}
+function fmtTime(min){var d=new Date(T0+min*60000+8*3600000);return pad2(d.getUTCHours())+":"+pad2(d.getUTCMinutes())}
 function fmtMs(ms){return fmt((ms-T0)/60000)}
 
 /* Theme */
@@ -570,10 +696,30 @@ function initTheme(){
   });
 }
 
-/* Expand ERP order into pieces (-01, -02, ...) */
+/* Multi-select product filter */
+function renderProdFilter(){
+  var el=$("prodFilterPills");
+  el.innerHTML=M.products.map(function(p,i){
+    var on=!!S.selectedProds[p.name];
+    return "<span class='mpill"+(on?" on":"")+"' data-fp='"+esc(p.name)+"'>"+
+      "<span class='chk'>"+(on?"✓":"")+"</span>"+
+      "<i class='pdot' style='background:"+COLORS[i%COLORS.length]+";margin-right:0'></i>"+
+      esc(p.name)+"</span>";
+  }).join("");
+  el.querySelectorAll(".mpill").forEach(function(pill){
+    pill.addEventListener("click",function(){
+      var nm=pill.getAttribute("data-fp");
+      S.selectedProds[nm]=!S.selectedProds[nm];
+      renderProdFilter();
+      update();
+    });
+  });
+}
+
 function expandPieces(){
   var jobs=[];
   S.erps.forEach(function(erp){
+    if(!S.selectedProds[erp.product])return;
     var prod=M.products[prodIndex(erp.product)];
     if(erp.pieces&&erp.pieces.length){
       erp.pieces.forEach(function(pc){
@@ -625,130 +771,100 @@ function update(){
   var jobs=expandPieces();
   var r=jobs.length?simulate(jobs,caps(),$("rule").value):null;
   S.res=r;
-  renderErpTable(r);
   renderKpis(r);
+  renderDailyDashboard(r);
   renderGantt(r);
-  renderSummary(r);
+  renderErpTable(r);
 }
 
-/* Render ERP Table */
-function renderErpTable(r){
-  var byErp={};
-  if(r){
-    r.st.forEach(function(s){
-      if(!byErp[s.j.erp])byErp[s.j.erp]=[];
-      byErp[s.j.erp].push(s);
+/* Group segments by furnace batch (if batchId exists) or individual piece for clean display */
+function buildDisplayTasks(st){
+  var tasks=[], batches={};
+  st.forEach(function(j){
+    j.segs.forEach(function(g){
+      if(g.batch&&g.batchId){
+        var key=g.batchId+"|"+g.p;
+        if(!batches[key]){
+          batches[key]={s:g.s, t:g.t, p:g.p, step:g.step, batch:true, linkPrev:g.linkPrev, items:[]};
+          tasks.push(batches[key]);
+        }
+        batches[key].items.push(j);
+      }else{
+        tasks.push({s:g.s, t:g.t, p:g.p, step:g.step, batch:false, linkPrev:g.linkPrev, items:[j]});
+      }
     });
-  }
-  var totPieces=sum(S.erps.map(function(e){return e.pieces?e.pieces.length:e.qty}));
-  $("ordCountHint").textContent=S.erps.length+" 张 ERP 工单 · 共 "+totPieces+" 片";
+  });
+  return tasks;
+}
 
-  var h="<tr><th>ERP 工单号</th><th>产品</th><th class='num'>片数</th><th>下达</th><th>交期</th><th>优先级</th><th>预计完工</th><th>状态</th><th></th></tr>";
-  if(!S.erps.length){
-    h+="<tr><td colspan='9' style='text-align:center;color:var(--muted);padding:20px'>暂无工单，请在上方添加 ERP 工单或导入 MES CSV</td></tr>";
-    $("erpTable").innerHTML=h;
+/* 1. Daily Meeting Dashboard */
+function renderDailyDashboard(r){
+  var dp=$("dayPills"), dt=$("dailyTable");
+  if(!r){
+    dp.innerHTML="";
+    dt.innerHTML="<tr><td style='text-align:center;color:var(--muted);padding:20px'>当前筛选条件下无排程任务</td></tr>";
     return;
   }
-  S.erps.forEach(function(erp,idx){
-    var pcs=byErp[erp.erp]||[];
-    var maxComp=pcs.length?Math.max.apply(null,pcs.map(function(x){return x.comp})):0;
-    var anyLate=pcs.some(function(x){return x.late});
-    var cnt=erp.pieces?erp.pieces.length:erp.qty;
-    var ci=prodIndex(erp.product)%COLORS.length;
-    var isExp=!!S.expanded[erp.erp], isSel=S.selErp===erp.erp;
-    h+="<tr class='erp-row"+(isSel?" erp-sel":"")+"' data-erp='"+esc(erp.erp)+"'>"+
-      "<td><button class='btn sm' type='button' data-exp='"+esc(erp.erp)+"' style='margin-right:4px'>"+(isExp?"▾":"▸")+"</button><b>"+esc(erp.erp)+"</b></td>"+
-      "<td><i class='pdot' style='background:"+COLORS[ci]+"'></i>"+esc(erp.product)+"</td>"+
-      "<td class='num'>"+cnt+" 片</td>"+
-      "<td class='num'>"+fmtMs(erp.relMs).slice(0,5)+"</td>"+
-      "<td class='num'>"+fmtMs(erp.dueMs).slice(0,5)+"</td>"+
-      "<td>"+(erp.pri===1?"<span class='tag rush'>加急</span>":"<span class='tag'>普通</span>")+"</td>"+
-      "<td class='num'>"+(pcs.length?fmt(maxComp):"—")+"</td>"+
-      "<td>"+(pcs.length?(anyLate?"<span class='late'>延误</span>":"<span class='ok'>按时</span>"):"")+"</td>"+
-      "<td><button class='btn sm' type='button' data-del='"+idx+"'>✕</button></td></tr>";
-    if(isExp){
-      pcs.forEach(function(s){
-        h+="<tr class='piece-row' data-wo='"+esc(s.j.wo)+"'>"+
-          "<td style='padding-left:28px'>└ "+esc(s.j.wo)+"</td>"+
-          "<td>第 "+(s.j.startStep+1)+" 步起</td>"+
-          "<td class='num'>1 片</td>"+
-          "<td class='num'>"+fmt(s.j.rel)+"</td>"+
-          "<td class='num'>"+fmt(s.j.due)+"</td>"+
-          "<td></td>"+
-          "<td class='num'>"+fmt(s.comp)+"</td>"+
-          "<td>"+(s.late?"<span class='late'>延误 "+f1(s.tard/60)+"h</span>":"<span class='ok'>按时</span>")+"</td>"+
-          "<td></td></tr>";
-      });
-    }
+  var maxDay=Math.floor(r.makespan/1440);
+  if(S.selDay<0)S.selDay=0;
+  if(S.selDay>maxDay)S.selDay=maxDay;
+
+  var wdays=["日","一","二","三","四","五","六"];
+  var pillsHtml="";
+  for(var d=0;d<=maxDay;d++){
+    var dow=(P.dow0+d)%7;
+    if(!P.days[dow])continue;
+    pillsHtml+="<button type='button' data-day='"+d+"' aria-pressed='"+(d===S.selDay?"true":"false")+"'>"+fmt(d*1440).slice(0,5)+" 周"+wdays[dow]+"</button>";
+  }
+  dp.innerHTML=pillsHtml;
+  dp.querySelectorAll("button").forEach(function(btn){
+    btn.addEventListener("click",function(){S.selDay=+btn.getAttribute("data-day");renderDailyDashboard(S.res)});
   });
-  $("erpTable").innerHTML=h;
-  $("erpTable").querySelectorAll("[data-exp]").forEach(function(btn){
-    btn.addEventListener("click",function(ev){
-      ev.stopPropagation();
-      var k=btn.getAttribute("data-exp");
-      S.expanded[k]=!S.expanded[k];
-      renderErpTable(S.res);
+
+  var dayStart=S.selDay*1440, dayEnd=(S.selDay+1)*1440;
+  var tasks=buildDisplayTasks(r.st).filter(function(tk){
+    return tk.s>=dayStart && tk.s<dayEnd;
+  }).sort(function(a,b){return a.s-b.s || a.step-b.step});
+
+  var h="<tr><th>时间段</th><th>工序 Process</th><th>类型 / 规则</th><th>产品</th><th>ERP 工单 &amp; 片号</th><th class='num'>片数</th><th class='num'>时长</th></tr>";
+  if(!tasks.length){
+    h+="<tr><td colspan='7' style='text-align:center;color:var(--muted);padding:18px'>这一天没有排产任务</td></tr>";
+    dt.innerHTML=h;
+    return;
+  }
+  tasks.forEach(function(tk){
+    var erpMap={}, prodSet={};
+    tk.items.forEach(function(j){
+      if(!erpMap[j.j.erp])erpMap[j.j.erp]=[];
+      erpMap[j.j.erp].push(j.j.wo);
+      prodSet[j.j.product]=true;
     });
+    var prodNames=Object.keys(prodSet);
+    var ci=prodIndex(prodNames[0])%COLORS.length;
+    var erpDesc=Object.keys(erpMap).map(function(e){
+      var wos=erpMap[e];
+      if(wos.length===1)return "<b>"+esc(wos[0])+"</b>";
+      return "<b>"+esc(e)+"</b> ("+wos.length+"片)";
+    }).join("、");
+    var badges=(tk.batch?"<span class='tag batch'>🔥 一炉次</span> ":"<span class='tag'>单片</span> ")
+              +(tk.linkPrev?"<span class='tag link'>🔗 连做</span>":"");
+    h+="<tr class='erp-row' data-derp='"+esc(Object.keys(erpMap)[0])+"'>"+
+      "<td class='num'><b>"+fmtTime(tk.s)+" – "+fmtTime(tk.t)+"</b></td>"+
+      "<td><b>"+esc(tk.p)+"</b></td>"+
+      "<td>"+badges+"</td>"+
+      "<td><i class='pdot' style='background:"+COLORS[ci]+"'></i>"+esc(prodNames.join(" / "))+"</td>"+
+      "<td>"+erpDesc+"</td>"+
+      "<td class='num'>"+tk.items.length+" 片</td>"+
+      "<td class='num'>"+Math.round(tk.t-tk.s)+" 分钟</td></tr>";
   });
-  $("erpTable").querySelectorAll("[data-del]").forEach(function(btn){
-    btn.addEventListener("click",function(ev){
-      ev.stopPropagation();
-      var idx=+btn.getAttribute("data-del");
-      if(S.selErp===S.erps[idx].erp){S.selErp=null;S.selPiece=null;}
-      S.erps.splice(idx,1);
-      update();
-    });
-  });
-  $("erpTable").querySelectorAll("tr.erp-row").forEach(function(tr){
+  dt.innerHTML=h;
+  dt.querySelectorAll("[data-derp]").forEach(function(tr){
     tr.addEventListener("click",function(){
-      var k=tr.getAttribute("data-erp");
-      S.selErp=(S.selErp===k?null:k); S.selPiece=null;
+      var k=tr.getAttribute("data-derp");
+      S.selErp=(S.selErp===k?null:k);
       renderErpTable(S.res); markSel();
     });
   });
-}
-
-/* Render Product Process Flow */
-function renderProdSelects(){
-  $("newProd").innerHTML=M.products.map(function(p){return "<option value='"+esc(p.name)+"'>"+esc(p.name)+"</option>"}).join("");
-  $("prodSeg").innerHTML=M.products.map(function(p,i){
-    return "<button type='button' data-pi='"+i+"' aria-pressed='"+(i===S.prodIdx?"true":"false")+"'><i class='pdot' style='background:"+COLORS[i%COLORS.length]+"'></i>"+esc(p.name)+"</button>";
-  }).join("");
-  $("prodSeg").querySelectorAll("button").forEach(function(btn){
-    btn.addEventListener("click",function(){S.prodIdx=+btn.getAttribute("data-pi");renderProdSelects();renderRoute()});
-  });
-}
-
-function renderRoute(){
-  var p=M.products[S.prodIdx]||M.products[0];
-  $("flowChips").innerHTML=p.route.map(function(s,i){
-    return "<span class='flow-step'><b>"+(i+1)+"</b>"+esc(s.p)+"</span>";
-  }).join("<span class='flow-arrow'>→</span>") || "<span class='hint'>暂无工序，请点击下方添加</span>";
-
-  var h="<tr><th class='num'>#</th><th>工序名称</th><th class='num'>耗时(分)</th><th class='num'>等待(分)</th><th></th></tr>";
-  p.route.forEach(function(s,i){
-    h+="<tr><td class='num'>"+(i+1)+"</td>"+
-      "<td><input type='text' data-r='"+i+"' data-f='p' value='"+esc(s.p)+"' style='width:185px'></td>"+
-      "<td class='num'><input type='number' min='1' step='1' data-r='"+i+"' data-f='m' value='"+Math.round(s.m)+"' style='width:64px'></td>"+
-      "<td class='num'><input type='number' min='0' step='5' data-r='"+i+"' data-f='h' value='"+Math.round(s.h===undefined?30:s.h)+"' style='width:64px'></td>"+
-      "<td><button class='btn sm' type='button' data-rdel='"+i+"'>✕</button></td></tr>";
-  });
-  $("routeTable").innerHTML=h;
-  $("routeTable").querySelectorAll("[data-r]").forEach(function(el){
-    el.addEventListener("change",function(){
-      var s=p.route[+el.getAttribute("data-r")], f=el.getAttribute("data-f");
-      s[f]=(f==="p")?el.value:Math.max(f==="m"?1:0,+el.value||0);
-      renderRoute(); update();
-    });
-  });
-  $("routeTable").querySelectorAll("[data-rdel]").forEach(function(el){
-    el.addEventListener("click",function(){
-      p.route.splice(+el.getAttribute("data-rdel"),1);
-      renderRoute(); update();
-    });
-  });
-  var totM=sum(p.route.map(function(s){return s.m||0})), totH=sum(p.route.map(function(s){return s.h||0}));
-  $("routeSum").textContent="共 "+p.route.length+" 步 · 加工 "+f1(totM/60)+" h · 步间等待 "+f1(totH/60)+" h";
 }
 
 /* KPIs */
@@ -758,13 +874,14 @@ function renderKpis(r){
   r.st.forEach(function(s){if(!byErp[s.j.erp])byErp[s.j.erp]=[];byErp[s.j.erp].push(s)});
   var erpKeys=Object.keys(byErp), lateErps=0;
   erpKeys.forEach(function(k){if(byErp[k].some(function(s){return s.late}))lateErps++});
-  var touchAvg=sum(r.st.map(function(s){return sum(s.j.route.slice(s.j.startStep||0).map(function(x){return x.m||0}))}))/60/Math.max(1,r.st.length);
-  var touchPct=Math.round(touchAvg/Math.max(r.avgLead/60,1e-9)*100);
+  var tasks=buildDisplayTasks(r.st);
+  var batchRuns=tasks.filter(function(t){return t.batch}).length;
+  var selCount=Object.keys(S.selectedProds).filter(function(k){return S.selectedProds[k]}).length;
   var items=[
     ["全部完工时间",fmt(r.makespan),"","共 "+r.count+" 片 · 跨度 "+f1((r.makespan-r.first)/60/24)+" 天"],
     ["ERP 工单准时",(erpKeys.length-lateErps)+" / "+erpKeys.length,"单",lateErps?lateErps+" 张 ERP 工单延误":"全部按时交付",lateErps?"bad":"good"],
-    ["平均单件周期",f1(r.avgLead/60),"h","其中纯加工 "+f1(touchAvg)+" h ("+touchPct+"%)"],
-    ["排程产品与工序",M.products.length+" 种","产品","当前选中路线共 "+M.products[S.prodIdx].route.length+" 步"]
+    ["已合并炉次",batchRuns+" 炉","","共 "+tasks.length+" 项排程作业"],
+    ["已选产品",selCount+" / "+M.products.length,"种","平均单件周期 "+f1(r.avgLead/60)+" h"]
   ];
   $("kpis").innerHTML=items.map(function(x){
     var cls=x[4]==="bad"?" style='color:var(--bad)'":x[4]==="good"?" style='color:var(--good)'":"";
@@ -772,7 +889,7 @@ function renderKpis(r){
   }).join("");
 }
 
-/* Tooltip & Gantt */
+/* Tooltip & Process Flow Gantt */
 var tip=$("tip");
 function showTip(ev,text){
   tip.textContent=text;tip.style.display="block";
@@ -783,64 +900,64 @@ function showTip(ev,text){
 }
 function hideTip(){tip.style.display="none"}
 
-var LANE=16,GAP=10;
+var LANE=17,GAP=10;
 function buildFlowOrder(st){
-  var steps=[];
-  var seen={};
+  var steps=[], seen={};
   st.forEach(function(j){
     j.j.route.forEach(function(stp,idx){
       if(!seen[stp.p]){
-        seen[stp.p]=true;
+        seen[stp.p]={p:stp.p, batch:!!stp.batch, linkPrev:!!stp.linkPrev};
         var prev=idx>0?j.j.route[idx-1].p:null;
-        var pos=prev?steps.indexOf(prev):-1;
-        if(pos>=0)steps.splice(pos+1,0,stp.p);
-        else steps.push(stp.p);
+        var pos=-1;
+        if(prev){for(var k=0;k<steps.length;k++)if(steps[k].p===prev){pos=k;break;}}
+        if(pos>=0)steps.splice(pos+1,0,seen[stp.p]);
+        else steps.push(seen[stp.p]);
       }
     });
   });
   return steps;
 }
+
 function renderGantt(r){
   var lab=$("glab"),sc=$("gsc");
-  if(!r){lab.innerHTML="";sc.innerHTML="<p class='hint' style='padding:16px'>暂无排程数据</p>";return}
+  if(!r){lab.innerHTML="";sc.innerHTML="<p class='hint' style='padding:16px'>当前筛选条件下暂无排程数据</p>";return}
   var pph=+$("zoom").value,pxm=pph/60;
   var t1=Math.floor(r.first/1440)*1440,t2=Math.ceil(r.makespan/1440)*1440+1440;
   var W=(t2-t1)*pxm+16,y=34,labs="";
   var flowSteps=buildFlowOrder(r.st);
+  var tasks=buildDisplayTasks(r.st);
   var byStep={};
-  flowSteps.forEach(function(p){byStep[p]=[]});
-  r.st.forEach(function(j){
-    j.segs.forEach(function(g){
-      if(!byStep[g.p])byStep[g.p]=[];
-      byStep[g.p].push({j:j,g:g});
-    });
+  flowSteps.forEach(function(st){byStep[st.p]=[]});
+  tasks.forEach(function(tk){
+    if(!byStep[tk.p])byStep[tk.p]=[];
+    byStep[tk.p].push(tk);
   });
   var stepRows={};
-  flowSteps.forEach(function(p,idx){
-    var items=byStep[p]||[];
-    items.sort(function(a,b){return a.g.s-b.g.s});
+  flowSteps.forEach(function(st,idx){
+    var items=(byStep[st.p]||[]).slice().sort(function(a,b){return a.s-b.s});
     var laneEnds=[];
     items.forEach(function(it){
       var placed=-1;
       for(var k=0;k<laneEnds.length;k++){
-        if(laneEnds[k]<=it.g.s+1e-6){placed=k;break;}
+        if(laneEnds[k]<=it.s+1e-6){placed=k;break;}
       }
       if(placed<0){placed=laneEnds.length;laneEnds.push(0);}
-      laneEnds[placed]=it.g.t;
+      laneEnds[placed]=it.t;
       it.subLane=placed;
     });
     var nLanes=Math.max(1,laneEnds.length);
     var rh=nLanes*LANE+GAP;
-    stepRows[p]={y:y,h:rh,items:items};
-    labs+="<line x1='0' x2='190' y1='"+y+"' y2='"+y+"' stroke='var(--grid)'/>"+
-          "<text x='8' y='"+(y+15)+"' style='fill:var(--ink);font-size:11.5px;font-weight:600'>"+(idx+1)+". "+esc(p)+"</text>";
+    stepRows[st.p]={y:y,h:rh,items:items};
+    var tagTxt=(st.batch?" 🔥":"")+(st.linkPrev?" 🔗":"");
+    labs+="<line x1='0' x2='210' y1='"+y+"' y2='"+y+"' stroke='var(--grid)'/>"+
+          "<text x='8' y='"+(y+15)+"' style='fill:var(--ink);font-size:11.5px;font-weight:600'>"+(idx+1)+". "+esc(st.p)+tagTxt+"</text>";
     if(items.length){
-      labs+="<text x='8' y='"+(y+27)+"' style='fill:var(--muted);font-size:10px'>"+items.length+" 片次</text>";
+      labs+="<text x='8' y='"+(y+27)+"' style='fill:var(--muted);font-size:10px'>"+items.length+(st.batch?" 炉":" 片次")+"</text>";
     }
     y+=rh;
   });
   var H=Math.max(y+8,80);
-  lab.innerHTML="<svg width='190' height='"+H+"'>"+labs+"</svg>";
+  lab.innerHTML="<svg width='210' height='"+H+"'>"+labs+"</svg>";
   var s="<svg width='"+W+"' height='"+H+"'>"+
         "<defs><pattern id='hatch' width='6' height='6' patternTransform='rotate(45)' patternUnits='userSpaceOnUse'><line x1='0' y1='0' x2='0' y2='6' stroke='var(--axis)' stroke-width='1.5' opacity='.35'/></pattern></defs>";
   var hrStep=pph>=20?1:pph>=10?2:4;
@@ -861,28 +978,31 @@ function renderGantt(r){
     }
     s+="<line x1='"+x0+"' x2='"+x0+"' y1='0' y2='"+H+"' stroke='var(--axis)'/><text x='"+(x0+4)+"' y='13' style='fill:var(--ink2);font-weight:600'>"+fmt(d*1440).slice(0,5)+" 周"+wdays[dow]+"</text>";
   }
-  flowSteps.forEach(function(p){
-    var row=stepRows[p];
+  flowSteps.forEach(function(st){
+    var row=stepRows[st.p];
     s+="<line x1='0' x2='"+W+"' y1='"+row.y+"' y2='"+row.y+"' stroke='var(--grid)'/>";
-    row.items.forEach(function(it){
-      var j=it.j, g=it.g;
-      var ci=prodIndex(j.j.product)%COLORS.length;
-      var bx=(g.s-t1)*pxm, bw=Math.max(3,(g.t-g.s)*pxm), by=row.y+5+it.subLane*LANE, bh=LANE-3;
-      var tipTxt="ERP: "+j.j.erp+"\n片号: "+j.j.wo+" ("+j.j.product+")\n工序 "+(g.step+1)+"/"+j.j.route.length+": "+g.p+"\n时间: "+fmt(g.s)+" → "+fmt(g.t)+" ("+Math.round(g.t-g.s)+" 分钟)";
-      s+="<rect class='segbar' data-erp='"+esc(j.j.erp)+"' data-wo='"+esc(j.j.wo)+"' data-tip='"+esc(tipTxt)+"' x='"+bx+"' y='"+by+"' width='"+bw+"' height='"+bh+"' rx='2.5' fill='"+COLORS[ci]+"'/>";
-      if(bw>=44){
-        var shortWo=j.j.wo.length>12?j.j.wo.slice(-8):j.j.wo;
-        s+="<text x='"+(bx+3)+"' y='"+(by+10)+"' style='fill:#fff;font-size:9.5px;pointer-events:none'>"+esc(shortWo)+"</text>";
+    row.items.forEach(function(tk){
+      var j0=tk.items[0];
+      var ci=prodIndex(j0.j.product)%COLORS.length;
+      var bx=(tk.s-t1)*pxm, bw=Math.max(3,(tk.t-tk.s)*pxm), by=row.y+5+tk.subLane*LANE, bh=LANE-3;
+      var erps={}; tk.items.forEach(function(x){erps[x.j.erp]=true});
+      var erpList=Object.keys(erps);
+      var labelTxt=tk.batch?("一炉 "+tk.items.length+"片"):(j0.j.wo.length>12?j0.j.wo.slice(-8):j0.j.wo);
+      var tipTxt=(tk.batch?"🔥 一炉次合并 ("+tk.items.length+" 片)\n":"")+(tk.linkPrev?"🔗 连做工序（无等待）\n":"")+
+                 "工序: "+tk.p+"\n工单: "+tk.items.map(function(x){return x.j.wo}).join(", ")+"\n"+
+                 "时间: "+fmt(tk.s)+" → "+fmt(tk.t)+" ("+Math.round(tk.t-tk.s)+" 分钟)";
+      s+="<rect class='segbar' data-erp='"+esc(erpList[0])+"' data-erps='"+esc(erpList.join(","))+"' data-tip='"+esc(tipTxt)+"' x='"+bx+"' y='"+by+"' width='"+bw+"' height='"+bh+"' rx='2.5' fill='"+COLORS[ci]+"'/>";
+      if(bw>=42){
+        s+="<text x='"+(bx+4)+"' y='"+(by+10.5)+"' style='fill:#fff;font-size:9.5px;pointer-events:none'>"+esc(labelTxt)+"</text>";
       }
     });
   });
   sc.innerHTML=s+"</svg>";
   sc.querySelectorAll(".segbar").forEach(function(el){
     el.addEventListener("click",function(){
-      var erp=el.getAttribute("data-erp"), wo=el.getAttribute("data-wo");
-      if(S.selErp===erp&&!S.selPiece){S.selErp=null;S.selPiece=null;}
-      else{S.selErp=erp;S.selPiece=null;}
-      renderErpTable(S.res); markSel(wo);
+      var erp=el.getAttribute("data-erp");
+      S.selErp=(S.selErp===erp?null:erp);
+      renderErpTable(S.res); markSel();
     });
     el.addEventListener("mousemove",function(ev){showTip(ev,el.getAttribute("data-tip"))});
     el.addEventListener("mouseleave",hideTip);
@@ -891,13 +1011,11 @@ function renderGantt(r){
   markSel();
 }
 
-function markSel(clickedWo){
+function markSel(){
   var det=$("seldetail"), r=S.res;
   document.querySelectorAll("#gsc .segbar").forEach(function(el){
-    var match=true;
-    if(S.selPiece)match=(el.getAttribute("data-wo")===S.selPiece);
-    else if(S.selErp)match=(el.getAttribute("data-erp")===S.selErp);
-    el.classList.toggle("dim",(S.selErp||S.selPiece)&&!match);
+    var erps=(el.getAttribute("data-erps")||"").split(",");
+    el.classList.toggle("dim",!!S.selErp && erps.indexOf(S.selErp)<0);
   });
   if(S.selErp&&r){
     var pcs=r.st.filter(function(s){return s.j.erp===S.selErp});
@@ -907,45 +1025,122 @@ function markSel(clickedWo){
       var anyLate=pcs.some(function(x){return x.late});
       det.classList.add("show");
       det.innerHTML="<div><b>"+esc(S.selErp)+"</b> · "+esc(pcs[0].j.product)+" · 共 "+pcs.length+" 片"+
-        (clickedWo?"（当前点击 <b>"+esc(clickedWo)+"</b>）":"")+
         " · 首片开工 "+fmt(minS)+" → 末片完工 "+fmt(maxC)+
         (anyLate?" <span class='tag bad'>有延误</span>":" <span class='tag good'>全部按时</span>")+"</div>"+
         "<button class='btn sm' type='button' id='clrSelBtn'>取消高亮</button>";
-      $("clrSelBtn").addEventListener("click",function(){S.selErp=null;S.selPiece=null;renderErpTable(S.res);markSel()});
+      $("clrSelBtn").addEventListener("click",function(){S.selErp=null;renderErpTable(S.res);markSel()});
       return;
     }
   }
   det.classList.remove("show");det.innerHTML="";
 }
 
-function renderSummary(r){
-  var h="<tr><th>ERP 工单号</th><th>产品</th><th class='num'>片数</th><th>首片开工</th><th>末片完工</th><th class='num'>总周期</th><th>交期</th><th>状态</th></tr>";
-  if(!r){$("summaryTable").innerHTML=h;return}
+/* 3. ERP Orders Table */
+function renderErpTable(r){
   var byErp={};
-  r.st.forEach(function(s){if(!byErp[s.j.erp])byErp[s.j.erp]=[];byErp[s.j.erp].push(s)});
-  Object.keys(byErp).forEach(function(erp){
-    var pcs=byErp[erp];
-    var minS=Math.min.apply(null,pcs.map(function(x){return x.segs[0]?x.segs[0].s:x.j.rel}));
-    var maxC=Math.max.apply(null,pcs.map(function(x){return x.comp}));
-    var due=pcs[0].j.due, late=pcs.some(function(x){return x.late});
-    var ci=prodIndex(pcs[0].j.product)%COLORS.length;
-    h+="<tr class='erp-row"+(S.selErp===erp?" erp-sel":"")+"' data-serp='"+esc(erp)+"'>"+
-      "<td><b>"+esc(erp)+"</b></td><td><i class='pdot' style='background:"+COLORS[ci]+"'></i>"+esc(pcs[0].j.product)+"</td>"+
-      "<td class='num'>"+pcs.length+" 片</td><td class='num'>"+fmt(minS)+"</td><td class='num'>"+fmt(maxC)+"</td>"+
-      "<td class='num'>"+f1((maxC-minS)/60)+" h</td><td class='num'>"+fmt(due)+"</td>"+
-      "<td>"+(late?"<span class='late'>延误</span>":"<span class='ok'>按时</span>")+"</td></tr>";
+  if(r)r.st.forEach(function(s){if(!byErp[s.j.erp])byErp[s.j.erp]=[];byErp[s.j.erp].push(s)});
+  var totPieces=sum(S.erps.map(function(e){return e.pieces?e.pieces.length:e.qty}));
+  $("ordCountHint").textContent=S.erps.length+" 张 ERP 工单 · 共 "+totPieces+" 片";
+
+  var h="<tr><th>ERP 工单号</th><th>产品</th><th class='num'>片数</th><th>下达</th><th>交期</th><th>预计完工</th><th>状态</th><th></th></tr>";
+  if(!S.erps.length){
+    h+="<tr><td colspan='8' style='text-align:center;color:var(--muted);padding:18px'>暂无工单</td></tr>";
+    $("erpTable").innerHTML=h;return;
+  }
+  S.erps.forEach(function(erp,idx){
+    var pcs=byErp[erp.erp]||[];
+    var maxComp=pcs.length?Math.max.apply(null,pcs.map(function(x){return x.comp})):0;
+    var anyLate=pcs.some(function(x){return x.late});
+    var cnt=erp.pieces?erp.pieces.length:erp.qty;
+    var ci=prodIndex(erp.product)%COLORS.length;
+    var isExp=!!S.expanded[erp.erp], isSel=S.selErp===erp.erp;
+    var dimmed=!S.selectedProds[erp.product];
+    h+="<tr class='erp-row"+(isSel?" erp-sel":"")+"' data-erp='"+esc(erp.erp)+"'"+(dimmed?" style='opacity:.45'":"")+">"+
+      "<td><button class='btn sm' type='button' data-exp='"+esc(erp.erp)+"' style='margin-right:4px'>"+(isExp?"▾":"▸")+"</button><b>"+esc(erp.erp)+"</b>"+(erp.pri===1?" <span class='tag rush'>加急</span>":"")+"</td>"+
+      "<td><i class='pdot' style='background:"+COLORS[ci]+"'></i>"+esc(erp.product)+"</td>"+
+      "<td class='num'>"+cnt+" 片</td>"+
+      "<td class='num'>"+fmtMs(erp.relMs).slice(0,5)+"</td>"+
+      "<td class='num'>"+fmtMs(erp.dueMs).slice(0,5)+"</td>"+
+      "<td class='num'>"+(pcs.length?fmt(maxComp):"—")+"</td>"+
+      "<td>"+(pcs.length?(anyLate?"<span class='late'>延误</span>":"<span class='ok'>按时</span>"):"")+"</td>"+
+      "<td><button class='btn sm' type='button' data-del='"+idx+"'>✕</button></td></tr>";
+    if(isExp){
+      pcs.forEach(function(s){
+        h+="<tr class='piece-row'>"+
+          "<td style='padding-left:28px'>└ "+esc(s.j.wo)+"</td>"+
+          "<td>第 "+(s.j.startStep+1)+" 步起</td>"+
+          "<td class='num'>1 片</td>"+
+          "<td class='num'>"+fmt(s.j.rel)+"</td>"+
+          "<td class='num'>"+fmt(s.j.due)+"</td>"+
+          "<td class='num'>"+fmt(s.comp)+"</td>"+
+          "<td>"+(s.late?"<span class='late'>延误 "+f1(s.tard/60)+"h</span>":"<span class='ok'>按时</span>")+"</td>"+
+          "<td></td></tr>";
+      });
+    }
   });
-  $("summaryTable").innerHTML=h;
-  $("summaryTable").querySelectorAll("[data-serp]").forEach(function(tr){
-    tr.addEventListener("click",function(){
-      var k=tr.getAttribute("data-serp");
-      S.selErp=(S.selErp===k?null:k); S.selPiece=null;
-      renderErpTable(S.res); renderSummary(S.res); markSel();
-    });
+  $("erpTable").innerHTML=h;
+  $("erpTable").querySelectorAll("[data-exp]").forEach(function(btn){
+    btn.addEventListener("click",function(ev){ev.stopPropagation();var k=btn.getAttribute("data-exp");S.expanded[k]=!S.expanded[k];renderErpTable(S.res)});
+  });
+  $("erpTable").querySelectorAll("[data-del]").forEach(function(btn){
+    btn.addEventListener("click",function(ev){ev.stopPropagation();S.erps.splice(+btn.getAttribute("data-del"),1);update()});
+  });
+  $("erpTable").querySelectorAll("tr.erp-row").forEach(function(tr){
+    tr.addEventListener("click",function(){var k=tr.getAttribute("data-erp");S.selErp=(S.selErp===k?null:k);renderErpTable(S.res);markSel()});
   });
 }
 
-/* CSV import: groups -01, -02, ... by ERP order */
+/* 4. Product Process Flow */
+function renderProdSelects(){
+  $("newProd").innerHTML=M.products.map(function(p){return "<option value='"+esc(p.name)+"'>"+esc(p.name)+"</option>"}).join("");
+  $("prodSeg").innerHTML=M.products.map(function(p,i){
+    return "<button type='button' data-pi='"+i+"' aria-pressed='"+(i===S.prodIdx?"true":"false")+"'><i class='pdot' style='background:"+COLORS[i%COLORS.length]+"'></i>"+esc(p.name)+"</button>";
+  }).join("");
+  $("prodSeg").querySelectorAll("button").forEach(function(btn){
+    btn.addEventListener("click",function(){S.prodIdx=+btn.getAttribute("data-pi");renderProdSelects();renderRoute()});
+  });
+}
+
+function renderRoute(){
+  var p=M.products[S.prodIdx]||M.products[0];
+  $("flowChips").innerHTML=p.route.map(function(s,i){
+    return "<span class='flow-step"+(s.linkPrev?" linked":"")+"'><b>"+(i+1)+"</b>"+esc(s.p)+(s.batch?" 🔥":"")+"</span>";
+  }).join("<span class='flow-arrow'>→</span>") || "<span class='hint'>暂无工序</span>";
+
+  var h="<tr><th class='num'>#</th><th>工序名称</th><th class='num'>耗时(分)</th><th class='num'>等待(分)</th><th>一炉次</th><th>连着上步</th><th></th></tr>";
+  p.route.forEach(function(s,i){
+    h+="<tr><td class='num'>"+(i+1)+"</td>"+
+      "<td><input type='text' data-r='"+i+"' data-f='p' value='"+esc(s.p)+"' style='width:150px'></td>"+
+      "<td class='num'><input type='number' min='1' step='1' data-r='"+i+"' data-f='m' value='"+Math.round(s.m)+"' style='width:58px'></td>"+
+      "<td class='num'><input type='number' min='0' step='5' data-r='"+i+"' data-f='h' value='"+(s.linkPrev?0:Math.round(s.h===undefined?30:s.h))+"'"+(s.linkPrev?" disabled":"")+" style='width:58px'></td>"+
+      "<td style='text-align:center'><input type='checkbox' data-rc='"+i+"' data-f='batch'"+(s.batch?" checked":"")+"></td>"+
+      "<td style='text-align:center'>"+(i>0?"<input type='checkbox' data-rc='"+i+"' data-f='linkPrev'"+(s.linkPrev?" checked":"")+">":"—")+"</td>"+
+      "<td><button class='btn sm' type='button' data-rdel='"+i+"'>✕</button></td></tr>";
+  });
+  $("routeTable").innerHTML=h;
+  $("routeTable").querySelectorAll("[data-r]").forEach(function(el){
+    el.addEventListener("change",function(){
+      var s=p.route[+el.getAttribute("data-r")], f=el.getAttribute("data-f");
+      s[f]=(f==="p")?el.value:Math.max(f==="m"?1:0,+el.value||0);
+      renderRoute(); update();
+    });
+  });
+  $("routeTable").querySelectorAll("[data-rc]").forEach(function(el){
+    el.addEventListener("change",function(){
+      var s=p.route[+el.getAttribute("data-rc")], f=el.getAttribute("data-f");
+      s[f]=el.checked;
+      if(f==="linkPrev"&&s.linkPrev)s.h=0;
+      renderRoute(); update();
+    });
+  });
+  $("routeTable").querySelectorAll("[data-rdel]").forEach(function(el){
+    el.addEventListener("click",function(){p.route.splice(+el.getAttribute("data-rdel"),1);renderRoute();update()});
+  });
+  var totM=sum(p.route.map(function(s){return s.m||0})), totH=sum(p.route.map(function(s){return s.linkPrev?0:(s.h||0)}));
+  $("routeSum").textContent="共 "+p.route.length+" 步 · 加工 "+f1(totM/60)+" h · 步间等待 "+f1(totH/60)+" h";
+}
+
+/* CSV import */
 function parseCsv(text){
   var rows=[],row=[],cur="",q=false;
   for(var i=0;i<text.length;i++){var c=text[i];
@@ -986,7 +1181,7 @@ function importCsv(text){
   if(!orderKeys.length){$("csvwarn").textContent="CSV 中没有待排工单";return}
   $("csvwarn").textContent="";
   S.erps=orderKeys.map(function(k){return groups[k]});
-  S.selErp=null; S.selPiece=null;
+  S.selErp=null; S.selDay=0;
   update();
 }
 
@@ -998,6 +1193,7 @@ function init(){
   $("start").value=startStr;
   $("newRel").value=startStr;
 
+  renderProdFilter();
   renderProdSelects();
   renderRoute();
   S.erps=makeDefaultErps();
@@ -1005,33 +1201,44 @@ function init(){
   $("shiftToggle").addEventListener("click",function(){$("shiftDrawer").classList.toggle("open")});
   ["start","days","openH","closeH","rule","zoom"].forEach(function(id){$(id).addEventListener("input",update)});
 
+  $("prodAllBtn").addEventListener("click",function(){M.products.forEach(function(p){S.selectedProds[p.name]=true});renderProdFilter();update()});
+  $("prodNoneBtn").addEventListener("click",function(){M.products.forEach(function(p){S.selectedProds[p.name]=false});renderProdFilter();update()});
+
+  $("prevDayBtn").addEventListener("click",function(){
+    for(var d=S.selDay-1;d>=0;d--){if(P.days[(P.dow0+d)%7]){S.selDay=d;renderDailyDashboard(S.res);break}}
+  });
+  $("nextDayBtn").addEventListener("click",function(){
+    var maxD=S.res?Math.floor(S.res.makespan/1440):0;
+    for(var d=S.selDay+1;d<=maxD;d++){if(P.days[(P.dow0+d)%7]){S.selDay=d;renderDailyDashboard(S.res);break}}
+  });
+
   $("addErpBtn").addEventListener("click",function(){
     var erp=($("newErp").value||"").trim();
     if(!erp)return;
+    var prod=$("newProd").value;
+    S.selectedProds[prod]=true; renderProdFilter();
     var relMs=dateToMs($("newRel").value)+8*3600000;
     var dueDays=Math.max(1,+$("newDueDays").value||5);
-    S.erps.push({
-      erp:erp, product:$("newProd").value, qty:Math.max(1,+$("newQty").value||1),
-      relMs:relMs, dueMs:relMs+dueDays*DAY, pri:+$("newPri").value||2
-    });
+    S.erps.push({erp:erp, product:prod, qty:Math.max(1,+$("newQty").value||1), relMs:relMs, dueMs:relMs+dueDays*DAY, pri:+$("newPri").value||2});
     S.selErp=erp; S.expanded[erp]=true;
     update();
   });
 
-  $("sampleBtn").addEventListener("click",function(){S.erps=makeDefaultErps();S.selErp=null;update()});
+  $("sampleBtn").addEventListener("click",function(){S.erps=makeDefaultErps();S.selErp=null;S.selDay=0;update()});
   $("clearBtn").addEventListener("click",function(){S.erps=[];S.selErp=null;update()});
   $("csv").addEventListener("change",function(e){var f=e.target.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){importCsv(String(rd.result))};rd.readAsText(f,"utf-8")});
 
   $("addStepBtn").addEventListener("click",function(){
-    M.products[S.prodIdx].route.push({p:"新工序", e:M.equipment[0].id, m:30, h:30});
+    M.products[S.prodIdx].route.push({p:"新工序", m:30, h:30, batch:false, linkPrev:false});
     renderRoute(); update();
   });
   $("addProdBtn").addEventListener("click",function(){
     var nm=prompt("输入新产品名称：");
     if(!nm||!nm.trim())return;
-    M.products.push({name:nm.trim(), route:[{p:"工序 1", e:M.equipment[0].id, m:30, h:30}]});
+    M.products.push({name:nm.trim(), route:[{p:"工序 1", m:30, h:30, batch:false, linkPrev:false}]});
     S.prodIdx=M.products.length-1;
-    renderProdSelects(); renderRoute(); update();
+    S.selectedProds[nm.trim()]=true;
+    renderProdFilter(); renderProdSelects(); renderRoute(); update();
   });
   $("rtResetBtn").addEventListener("click",function(){
     if(S.prodIdx<M0.products.length){
