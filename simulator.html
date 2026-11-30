@@ -321,7 +321,7 @@ svg text{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
     <h2><span class="step-badge">3</span> 排程甘特图 · 设备视角 <span class="hint">点击任意色块高亮整张 ERP 工单 · 悬停看片号 (-01..-05) 详情</span></h2>
     <label class="f" style="flex-direction:row;align-items:center;gap:8px">
       <span>缩放</span>
-      <input type="range" id="zoom" min="2" max="24" step="0.5" value="8" style="width:120px">
+      <input type="range" id="zoom" min="8" max="72" step="2" value="28" style="width:140px">
     </label>
   </div>
   <div class="gwrap">
@@ -791,7 +791,7 @@ function renderGantt(r){
   if(!r){lab.innerHTML="";sc.innerHTML="<p class='hint' style='padding:16px'>暂无排程数据</p>";return}
   var pph=+$("zoom").value,pxm=pph/60;
   var t1=Math.floor(r.first/1440)*1440,t2=Math.ceil(r.makespan/1440)*1440+1440;
-  var W=(t2-t1)*pxm+16,y=22,lanesY={},labs="";
+  var W=(t2-t1)*pxm+16,y=36,lanesY={},labs="";
   var ids=M.equipment.map(function(e){return e.id});
   Object.keys(r.util).forEach(function(e){if(ids.indexOf(e)<0)ids.push(e)});
   var cp=caps();
@@ -806,16 +806,23 @@ function renderGantt(r){
   lab.innerHTML="<svg width='160' height='"+H+"'>"+labs+"</svg>";
   var s="<svg width='"+W+"' height='"+H+"'>"+
         "<defs><pattern id='hatch' width='6' height='6' patternTransform='rotate(45)' patternUnits='userSpaceOnUse'><line x1='0' y1='0' x2='0' y2='6' stroke='var(--axis)' stroke-width='1.5' opacity='.35'/></pattern></defs>";
+  var hrStep=pph>=20?1:pph>=10?2:4;
+  var wdays=["日","一","二","三","四","五","六"];
   for(var d=Math.floor(t1/1440);d*1440<t2;d++){
-    var x0=(d*1440-t1)*pxm,working=P.days[(P.dow0+d)%7];
+    var x0=(d*1440-t1)*pxm,working=P.days[(P.dow0+d)%7],dow=(P.dow0+d)%7;
     if(!working){
-      s+="<rect x='"+x0+"' y='18' width='"+1440*pxm+"' height='"+(H-18)+"' fill='var(--closed)'/><rect x='"+x0+"' y='18' width='"+1440*pxm+"' height='"+(H-18)+"' fill='url(#hatch)'/>";
+      s+="<rect x='"+x0+"' y='30' width='"+1440*pxm+"' height='"+(H-30)+"' fill='var(--closed)'/><rect x='"+x0+"' y='30' width='"+1440*pxm+"' height='"+(H-30)+"' fill='url(#hatch)'/>";
     }else{
       var w1=P.openH*60*pxm,x2=x0+P.closeH*60*pxm,w2=(1440-P.closeH*60)*pxm;
-      s+="<rect x='"+x0+"' y='18' width='"+w1+"' height='"+(H-18)+"' fill='var(--closed)'/><rect x='"+x0+"' y='18' width='"+w1+"' height='"+(H-18)+"' fill='url(#hatch)'/>";
-      s+="<rect x='"+x2+"' y='18' width='"+w2+"' height='"+(H-18)+"' fill='var(--closed)'/><rect x='"+x2+"' y='18' width='"+w2+"' height='"+(H-18)+"' fill='url(#hatch)'/>";
+      s+="<rect x='"+x0+"' y='30' width='"+w1+"' height='"+(H-30)+"' fill='var(--closed)'/><rect x='"+x0+"' y='30' width='"+w1+"' height='"+(H-30)+"' fill='url(#hatch)'/>";
+      s+="<rect x='"+x2+"' y='30' width='"+w2+"' height='"+(H-30)+"' fill='var(--closed)'/><rect x='"+x2+"' y='30' width='"+w2+"' height='"+(H-30)+"' fill='url(#hatch)'/>";
     }
-    s+="<line x1='"+x0+"' x2='"+x0+"' y1='18' y2='"+H+"' stroke='var(--grid)'/><text x='"+(x0+4)+"' y='13'>"+fmt(d*1440).slice(0,5)+"</text>";
+    for(var hr=0;hr<24;hr++){
+      var xh=x0+hr*60*pxm;
+      if(hr>0)s+="<line x1='"+xh+"' x2='"+xh+"' y1='20' y2='"+H+"' stroke='var(--grid)' opacity='.55'/>";
+      if(hr%hrStep===0)s+="<text x='"+(xh+2)+"' y='27' style='font-size:9.5px;fill:var(--muted)'>"+pad2(hr)+"</text>";
+    }
+    s+="<line x1='"+x0+"' x2='"+x0+"' y1='0' y2='"+H+"' stroke='var(--axis)'/><text x='"+(x0+4)+"' y='13' style='fill:var(--ink2);font-weight:600'>"+fmt(d*1440).slice(0,5)+" 周"+wdays[dow]+"</text>";
   }
   Object.keys(lanesY).forEach(function(e){s+="<line x1='0' x2='"+W+"' y1='"+(lanesY[e].y-6)+"' y2='"+(lanesY[e].y-6)+"' stroke='var(--grid)'/>"});
   r.st.forEach(function(j){
