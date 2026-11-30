@@ -1,0 +1,377 @@
+<title>Agent Office</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: one floor plan. CEO desk on top, four specialist desks in a row, a shared workspace cabinet along the bottom.
+   Packets travel the real delegation path of the first run. Amber is the single accent (solar). */
+:root{
+  --bg:#F2F5F7; --panel:#FFFFFF; --floor:#EAF0F3; --ink:#13202A; --muted:#566874; --line:#D3DDE4;
+  --accent:#E5A000; --on-accent:#13202A;
+  --ceo:#E5A000; --res:#1A8585; --wri:#3A6CD6; --rev:#8556C4; --cod:#3C9650;
+  --font-display:'Space Grotesk',system-ui,sans-serif;
+  --font-ui:'Inter',system-ui,sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0D1720; --panel:#15222C; --floor:#111D26; --ink:#E5EDF2; --muted:#92A4B1; --line:#2A3C48;
+    --accent:#F2B51F; --on-accent:#0D1720;
+    --ceo:#F2B51F; --res:#3DB5B5; --wri:#6B97F2; --rev:#A98AE0; --cod:#5DBD72;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0D1720; --panel:#15222C; --floor:#111D26; --ink:#E5EDF2; --muted:#92A4B1; --line:#2A3C48;
+  --accent:#F2B51F; --on-accent:#0D1720;
+  --ceo:#F2B51F; --res:#3DB5B5; --wri:#6B97F2; --rev:#A98AE0; --cod:#5DBD72;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-ui);font-size:15px;line-height:1.55}
+.wrap{max-width:1040px;margin:0 auto;padding-block:28px 40px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-family:var(--font-display);font-weight:700;font-size:clamp(1.9rem,5vw,2.8rem);letter-spacing:-.02em;line-height:1.05;margin:0 0 10px;text-wrap:balance}
+.lead{max-width:62ch;color:var(--muted);margin:0 0 22px;font-size:1.02rem}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:13px;color:var(--muted)}
+.meta b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.btns{display:flex;gap:8px}
+button{font:500 13px var(--font-ui);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 13px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+button:focus-visible,.agent:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.stage{overflow-x:auto;background:var(--floor);border-radius:0 0 14px 14px}
+svg{display:block;width:100%;min-width:640px;height:auto}
+svg text{font-family:var(--font-ui)}
+.gridline{stroke:var(--line);stroke-width:1;opacity:.55}
+.link{stroke:var(--line);stroke-width:1.5;stroke-dasharray:4 6;fill:none}
+.desk{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+.screen{fill:var(--line);transition:fill .25s}
+.person{fill:var(--c);opacity:.9}
+.ring{fill:none;stroke:var(--c);stroke-width:2.5;opacity:0;transform-box:fill-box;transform-origin:center}
+.sel{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-dasharray:3 5;opacity:0}
+.agent{cursor:pointer}
+.agent.selected .sel{opacity:1}
+.agent.on .screen{fill:var(--c)}
+.agent.on .ring{opacity:.9;animation:pulse 1.5s ease-out infinite}
+.alabel{font-size:15px;font-weight:600;fill:var(--ink);text-anchor:middle}
+.asub{font-size:12px;fill:var(--muted);text-anchor:middle}
+.bub rect{fill:var(--panel);stroke:var(--c);stroke-width:1.5}
+.bub text{font-size:12.5px;font-weight:500;fill:var(--ink);text-anchor:middle}
+.bub{opacity:0;transition:opacity .25s}
+.agent.on .bub{opacity:1}
+.dots circle{fill:var(--on-accent);opacity:.35}
+.agent.on .dots circle{animation:blink 1s infinite}
+.agent.on .dots circle:nth-child(2){animation-delay:.2s}
+.agent.on .dots circle:nth-child(3){animation-delay:.4s}
+.cab{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+.cabt{font-size:13px;font-weight:600;fill:var(--ink)}
+.file{font-family:var(--font-mono)!important;font-size:12px;fill:var(--muted);opacity:0;transition:opacity .4s}
+.file.show{opacity:1}
+.pk rect{stroke:var(--panel);stroke-width:2}
+.pk text{font-size:12px;font-weight:600;fill:var(--ink);paint-order:stroke;stroke:var(--floor);stroke-width:4px;stroke-linejoin:round}
+@keyframes pulse{0%{transform:scale(.92);opacity:.9}100%{transform:scale(1.22);opacity:0}}
+@keyframes blink{0%,100%{opacity:.25}50%{opacity:.9}}
+.cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;margin-top:18px}
+.card{padding:16px 18px}
+.card h2{font-family:var(--font-display);font-size:1rem;font-weight:700;margin:0 0 10px;letter-spacing:-.005em}
+.log{height:236px;overflow:auto;font:400 12.5px/1.65 var(--font-mono);color:var(--ink);overscroll-behavior:contain}
+.log div{padding:1px 0;word-break:break-word}
+.log .who{font-weight:500}
+.log .muted{color:var(--muted)}
+.role-name{display:flex;align-items:center;gap:9px;font-family:var(--font-display);font-weight:700;font-size:1.25rem;margin:0 0 4px}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--c)}
+.role-desc{color:var(--muted);margin:0 0 14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:500 12px var(--font-mono);border:1px solid var(--line);border-radius:6px;padding:3px 8px;background:var(--bg)}
+.note{font-size:12.5px;color:var(--muted);margin:10px 0 0}
+.foot{margin:18px 2px 0;font-size:12.5px;color:var(--muted);max-width:78ch}
+@media (max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion: reduce){
+  .agent.on .ring,.agent.on .dots circle{animation:none}
+  .agent.on .ring{opacity:.9}
+}
+</style>
+
+<div class="wrap">
+  <h1>Agent Office</h1>
+  <p class="lead">A CEO agent splits a goal into tasks, hands each one to a specialist, and collects the results through a shared workspace folder.</p>
+
+  <section class="panel" aria-label="Animated office floor">
+    <div class="bar">
+      <div class="meta">
+        <span>Step <b id="stepNo">1</b> of <b id="stepTotal">15</b></span>
+        <span>Tokens used <b id="tok">0</b></span>
+      </div>
+      <div class="btns">
+        <button id="btnPlay" class="primary" type="button">Pause</button>
+        <button id="btnSpeed" type="button">Speed 1×</button>
+        <button id="btnReplay" type="button">Replay</button>
+      </div>
+    </div>
+    <div class="stage">
+      <svg viewBox="0 0 800 490" role="group" aria-label="Floor plan with a CEO desk, four specialist desks and a shared workspace cabinet">
+        <g id="grid"></g>
+        <g id="links"></g>
+        <g id="cabinet">
+          <rect class="cab" x="260" y="388" width="280" height="88" rx="10"/>
+          <path d="M276 405h16l4 5h22v14h-42z" fill="var(--accent)"/>
+          <text class="cabt" x="330" y="414">workspace/</text>
+          <text class="file" id="f1" x="276" y="441">notes/solar_desal_notes.md</text>
+          <text class="file" id="f2" x="276" y="461">output/solar_desalination_brief.md</text>
+        </g>
+        <g id="agents"></g>
+        <g class="pk" id="packet" opacity="0">
+          <rect id="pkRect" x="-12" y="-8" width="24" height="16" rx="4"/>
+          <text id="pkText" x="18" y="4">task</text>
+        </g>
+      </svg>
+    </div>
+  </section>
+
+  <div class="cols">
+    <section class="panel card" aria-label="Activity log">
+      <h2>Activity log</h2>
+      <div class="log" id="log" aria-live="off"></div>
+    </section>
+    <section class="panel card" id="detail" aria-label="Selected agent" style="--c:var(--ceo)">
+      <h2>Selected desk</h2>
+      <div id="detailBody"></div>
+    </section>
+  </div>
+
+  <p class="foot">Replay of your first run, simplified. The goal was “Write a one-page brief on how solar desalination works”. The real run also had three researcher retries, which are left out here. Select any desk to see that agent’s tools.</p>
+</div>
+
+<script>
+(function(){
+  var NS='http://www.w3.org/2000/svg';
+  var reduce=false;
+  try{reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}
+
+  var AG={
+    ceo:{name:'CEO',sub:'orchestrator',x:400,y:104,c:'--ceo',
+      desc:'Breaks the goal into tasks, delegates each one, and decides when the work is done. Never does the specialist work itself. Limited to 25 turns.',
+      tools:['read_file','list_files','ask_researcher','ask_writer','ask_coder','ask_reviewer']},
+    researcher:{name:'Researcher',sub:'finds facts',x:100,y:282,c:'--res',
+      desc:'Gathers facts and writes findings to a notes file. Gets web search when you run with the --web flag.',
+      tools:['write_file','read_file','list_files','web_search (--web)']},
+    writer:{name:'Writer',sub:'drafts',x:280,y:282,c:'--wri',
+      desc:'Turns notes and instructions into polished prose, working from the files the CEO points to.',
+      tools:['write_file','read_file','list_files']},
+    reviewer:{name:'Reviewer',sub:'checks',x:520,y:282,c:'--rev',
+      desc:'Checks the work against the goal and replies VERDICT: APPROVE or VERDICT: REVISE with concrete issues. Does not rewrite the work.',
+      tools:['read_file','list_files']},
+    coder:{name:'Coder',sub:'builds and runs',x:700,y:282,c:'--cod',
+      desc:'Writes Python and tests it before claiming it works. Idle in this run because the brief needed no code.',
+      tools:['write_file','read_file','list_files','run_python']}
+  };
+  var order=['ceo','researcher','writer','reviewer','coder'];
+  var CAB={x:400,y:426};
+  function anchor(id){ if(id==='ws') return {x:CAB.x,y:CAB.y-8}; var a=AG[id]; return {x:a.x,y:a.y+25}; }
+
+  function el(tag,attrs,parent){
+    var n=document.createElementNS(NS,tag);
+    for(var k in attrs){ n.setAttribute(k,attrs[k]); }
+    if(parent) parent.appendChild(n);
+    return n;
+  }
+
+  /* floor grid */
+  var grid=document.getElementById('grid');
+  for(var gx=0;gx<=800;gx+=40){ el('line',{class:'gridline',x1:gx,y1:0,x2:gx,y2:490},grid); }
+  for(var gy=0;gy<=490;gy+=40){ el('line',{class:'gridline',x1:0,y1:gy,x2:800,y2:gy},grid); }
+
+  /* dashed routes */
+  var links=document.getElementById('links');
+  ['researcher','writer','reviewer','coder'].forEach(function(id){
+    var a=anchor('ceo'),b=anchor(id);
+    el('path',{class:'link',d:'M'+a.x+' '+(a.y+8)+' L'+b.x+' '+(b.y-40)},links);
+    var w=anchor('ws');
+    el('path',{class:'link',d:'M'+b.x+' '+(b.y+20)+' L'+w.x+' '+w.y},links);
+  });
+
+  /* desks */
+  var agentsG=document.getElementById('agents');
+  var nodes={};
+  order.forEach(function(id){
+    var a=AG[id];
+    var g=el('g',{class:'agent',tabindex:'0',role:'button','aria-label':a.name+' desk, show details',transform:'translate('+a.x+','+a.y+')',style:'--c:var('+a.c+')'},agentsG);
+    el('circle',{class:'sel',cx:0,cy:-4,r:52},g);
+    el('circle',{class:'ring',cx:0,cy:-4,r:44},g);
+    el('circle',{class:'person',cx:0,cy:-28,r:11},g);
+    el('path',{class:'person',d:'M-22 14 Q-22 -10 0 -10 Q22 -10 22 14 Z'},g);
+    el('rect',{class:'desk',x:-54,y:12,width:108,height:32,rx:7},g);
+    el('rect',{class:'screen',x:-18,y:18,width:36,height:16,rx:3},g);
+    var dots=el('g',{class:'dots'},g);
+    el('circle',{cx:-7,cy:26,r:2},dots); el('circle',{cx:0,cy:26,r:2},dots); el('circle',{cx:7,cy:26,r:2},dots);
+    var t=el('text',{class:'alabel',x:0,y:66},g); t.textContent=a.name;
+    var s=el('text',{class:'asub',x:0,y:82},g); s.textContent=a.sub;
+    var bub=el('g',{class:'bub',transform:'translate(0,-66)'},g);
+    var br=el('rect',{x:-40,y:-14,width:80,height:22,rx:11},bub);
+    var bt=el('text',{x:0,y:2},bub); bt.textContent='';
+    nodes[id]={g:g,bt:bt,br:br};
+    g.addEventListener('click',function(){select(id)});
+    g.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){e.preventDefault();select(id);} });
+  });
+
+  function setBubble(id,text){
+    var n=nodes[id]; n.bt.textContent=text;
+    try{
+      var bb=n.bt.getBBox(); var w=Math.max(60,bb.width+24);
+      n.br.setAttribute('x',-w/2); n.br.setAttribute('width',w);
+    }catch(e){}
+  }
+
+  /* details */
+  var detailEl=document.getElementById('detail');
+  var detailBody=document.getElementById('detailBody');
+  function select(id){
+    order.forEach(function(k){ nodes[k].g.classList.toggle('selected',k===id); });
+    var a=AG[id];
+    detailEl.style.setProperty('--c','var('+a.c+')');
+    detailBody.innerHTML='';
+    var h=document.createElement('p'); h.className='role-name';
+    var d=document.createElement('span'); d.className='dot'; h.appendChild(d);
+    h.appendChild(document.createTextNode(a.name));
+    var p=document.createElement('p'); p.className='role-desc'; p.textContent=a.desc;
+    var chips=document.createElement('div'); chips.className='chips';
+    a.tools.forEach(function(t){ var c=document.createElement('span'); c.className='chip'; c.textContent=t; chips.appendChild(c); });
+    detailBody.appendChild(h); detailBody.appendChild(p); detailBody.appendChild(chips);
+    if(id==='coder'){
+      var n=document.createElement('p'); n.className='note'; n.textContent='Before any code runs, the terminal asks you to approve it: Run it? [y/N].';
+      detailBody.appendChild(n);
+    }
+  }
+  select('ceo');
+
+  /* log */
+  var logEl=document.getElementById('log');
+  var roleVar={ceo:'--ceo',researcher:'--res',writer:'--wri',reviewer:'--rev',coder:'--cod'};
+  function addLog(text){
+    var row=document.createElement('div');
+    var m=/^\[(\w+)\]/.exec(text);
+    if(m){
+      var s=document.createElement('span'); s.className='who'; s.textContent=m[0];
+      if(roleVar[m[1]]) s.style.color='var('+roleVar[m[1]]+')';
+      row.appendChild(s); row.appendChild(document.createTextNode(text.slice(m[0].length)));
+    } else { row.className='muted'; row.textContent=text; }
+    logEl.appendChild(row);
+    while(logEl.children.length>80) logEl.removeChild(logEl.firstChild);
+    logEl.scrollTop=logEl.scrollHeight;
+  }
+
+  /* steps (a simplified replay of the real run) */
+  var steps=[
+    {log:'[ceo] started: Write a one-page brief on how solar desalination works',act:{ceo:'Planning'},hold:1500,tok:3100},
+    {log:'[ceo] -> ask_researcher',act:{ceo:'Delegating'},move:{from:'ceo',to:'researcher',kind:'task',label:'ask_researcher'},tok:5200},
+    {log:'[researcher] started: Research how solar desalination works',act:{researcher:'Researching'},hold:1700,tok:9800},
+    {log:'[researcher] -> write_file',act:{researcher:'Saving notes'},move:{from:'researcher',to:'ws',kind:'file',label:'notes'},file:'f1',tok:13400},
+    {log:'[researcher] done',act:{ceo:'Reading report',researcher:'Done'},move:{from:'researcher',to:'ceo',kind:'report',label:'summary'},tok:15200},
+    {log:'[ceo] -> ask_writer',act:{ceo:'Delegating'},move:{from:'ceo',to:'writer',kind:'task',label:'ask_writer'},tok:18100},
+    {log:'[writer] -> read_file',act:{writer:'Reading notes'},move:{from:'ws',to:'writer',kind:'file',label:'notes'},tok:23600},
+    {log:'[writer] drafting a one-page brief',act:{writer:'Drafting'},hold:1900,tok:31000},
+    {log:'[writer] -> write_file',act:{writer:'Saving brief'},move:{from:'writer',to:'ws',kind:'file',label:'brief'},file:'f2',tok:36500},
+    {log:'[writer] done',act:{ceo:'Reading report',writer:'Done'},move:{from:'writer',to:'ceo',kind:'report',label:'summary'},tok:38800},
+    {log:'[ceo] -> ask_reviewer',act:{ceo:'Delegating'},move:{from:'ceo',to:'reviewer',kind:'task',label:'ask_reviewer'},tok:41200},
+    {log:'[reviewer] -> read_file',act:{reviewer:'Reading brief'},move:{from:'ws',to:'reviewer',kind:'file',label:'brief'},tok:45000},
+    {log:'[reviewer] checking against the goal',act:{reviewer:'Reviewing'},hold:1700,tok:49300},
+    {log:'[reviewer] VERDICT: APPROVE',act:{ceo:'Reading verdict',reviewer:'Approved'},move:{from:'reviewer',to:'ceo',kind:'report',label:'APPROVE'},tok:51200},
+    {log:'[ceo] done. Brief saved to output/solar_desalination_brief.md',act:{ceo:'Final report'},hold:3600,tok:52374}
+  ];
+  document.getElementById('stepTotal').textContent=steps.length;
+
+  /* engine */
+  var paused=false,speed=1,runId=0;
+  var stepNo=document.getElementById('stepNo'),tokEl=document.getElementById('tok');
+  var packet=document.getElementById('packet'),pkRect=document.getElementById('pkRect'),pkText=document.getElementById('pkText');
+  var kindColor={task:'var(--ceo)',file:'var(--res)',report:'var(--ink)'};
+
+  function anim(ms,fn,id){
+    return new Promise(function(res){
+      var t=0,last=performance.now();
+      function f(now){
+        if(id!==runId) return res(false);
+        var dt=now-last; last=now;
+        if(!paused) t+=dt*speed;
+        fn(Math.min(1,t/ms));
+        if(t>=ms) return res(true);
+        requestAnimationFrame(f);
+      }
+      requestAnimationFrame(f);
+    });
+  }
+  function ease(p){ return p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2; }
+
+  function setAct(act){
+    order.forEach(function(id){
+      var on=Object.prototype.hasOwnProperty.call(act,id);
+      nodes[id].g.classList.toggle('on',on);
+      if(on) setBubble(id,act[id]);
+    });
+  }
+  function fmt(n){ return n.toLocaleString('en-US'); }
+  var shownTok=0;
+  function setTok(target){ shownTok=target; tokEl.textContent=fmt(target); }
+
+  function movePacket(m,id){
+    var a=anchor(m.from),b=anchor(m.to);
+    pkRect.setAttribute('fill',kindColor[m.kind]);
+    pkText.textContent=m.label;
+    packet.setAttribute('opacity','1');
+    var ms=reduce?400:1500;
+    return anim(ms,function(p){
+      var e=reduce?1:ease(p);
+      var x=a.x+(b.x-a.x)*e, y=a.y+(b.y-a.y)*e-(reduce?0:Math.sin(Math.PI*e)*16);
+      packet.setAttribute('transform','translate('+x+','+y+')');
+    },id).then(function(ok){ packet.setAttribute('opacity','0'); return ok; });
+  }
+
+  function resetScene(){
+    document.getElementById('f1').classList.remove('show');
+    document.getElementById('f2').classList.remove('show');
+    logEl.innerHTML=''; setAct({}); setTok(0); packet.setAttribute('opacity','0');
+  }
+
+  async function run(id){
+    resetScene();
+    for(var i=0;i<steps.length;i++){
+      if(id!==runId) return;
+      var s=steps[i];
+      stepNo.textContent=i+1;
+      setAct(s.act||{});
+      addLog(s.log);
+      var from=shownTok,to=s.tok;
+      anim(900,function(p){ setTok(Math.round(from+(to-from)*p)); },id);
+      if(s.move){
+        var ok=await movePacket(s.move,id); if(!ok) return;
+        if(s.file) document.getElementById(s.file).classList.add('show');
+        var ok2=await anim(reduce?700:500,function(){},id); if(!ok2) return;
+      } else {
+        var ok3=await anim(s.hold||800,function(){},id); if(!ok3) return;
+      }
+    }
+    var okEnd=await anim(1200,function(){},id);
+    if(okEnd && id===runId){ run(id); }
+  }
+
+  document.getElementById('btnPlay').addEventListener('click',function(){
+    paused=!paused; this.textContent=paused?'Play':'Pause';
+    this.classList.toggle('primary',!paused);
+  });
+  document.getElementById('btnSpeed').addEventListener('click',function(){
+    speed=speed===1?2:1; this.textContent='Speed '+speed+'×';
+  });
+  document.getElementById('btnReplay').addEventListener('click',function(){
+    runId++; paused=false;
+    var pb=document.getElementById('btnPlay'); pb.textContent='Pause'; pb.classList.add('primary');
+    run(runId);
+  });
+
+  function boot(){ runId++; run(runId); }
+  if(document.fonts&&document.fonts.ready){ document.fonts.ready.then(boot,boot); } else { boot(); }
+})();
+</script>
