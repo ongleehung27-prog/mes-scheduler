@@ -170,7 +170,7 @@ td input,td select{padding:2px 5px;font-size:12px}
 
 /* Gantt */
 .gwrap{display:flex;border:1px solid var(--axis);border-radius:8px;overflow:hidden;background:var(--raised)}
-.glab{flex:none;width:160px;border-right:1px solid var(--axis);background:var(--surface)}
+.glab{flex:none;width:190px;border-right:1px solid var(--axis);background:var(--surface)}
 .gscroll{overflow-x:auto;flex:1;min-width:0}
 svg text{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
 .segbar{cursor:pointer;stroke:var(--raised);stroke-width:.75;transition:opacity .12s}
@@ -318,7 +318,7 @@ svg text{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
 
 <section class="panel">
   <div class="panel-head">
-    <h2><span class="step-badge">3</span> 排程甘特图 · 工单与工序进度 <span class="hint">每行一片（-01..-05）· 按产品 Process Flow 顺序排程 · 点击高亮整张 ERP 工单</span></h2>
+    <h2><span class="step-badge">3</span> 排程甘特图 · 工单与工序进度 <span class="hint">左边为 Process Flow 工序顺序 · 横向显示每小时排程 · 点击色块高亮整张 ERP 工单</span></h2>
     <label class="f" style="flex-direction:row;align-items:center;gap:8px">
       <span>缩放</span>
       <input type="range" id="zoom" min="8" max="72" step="2" value="28" style="width:140px">
@@ -783,22 +783,64 @@ function showTip(ev,text){
 }
 function hideTip(){tip.style.display="none"}
 
-var ROW_H=34;
+var LANE=16,GAP=10;
+function buildFlowOrder(st){
+  var steps=[];
+  var seen={};
+  st.forEach(function(j){
+    j.j.route.forEach(function(stp,idx){
+      if(!seen[stp.p]){
+        seen[stp.p]=true;
+        var prev=idx>0?j.j.route[idx-1].p:null;
+        var pos=prev?steps.indexOf(prev):-1;
+        if(pos>=0)steps.splice(pos+1,0,stp.p);
+        else steps.push(stp.p);
+      }
+    });
+  });
+  return steps;
+}
 function renderGantt(r){
   var lab=$("glab"),sc=$("gsc");
   if(!r){lab.innerHTML="";sc.innerHTML="<p class='hint' style='padding:16px'>暂无排程数据</p>";return}
   var pph=+$("zoom").value,pxm=pph/60;
   var t1=Math.floor(r.first/1440)*1440,t2=Math.ceil(r.makespan/1440)*1440+1440;
   var W=(t2-t1)*pxm+16,y=34,labs="";
-  r.st.forEach(function(j,idx){
-    var ry=y+idx*ROW_H, ci=prodIndex(j.j.product)%COLORS.length;
-    labs+="<line x1='0' x2='160' y1='"+ry+"' y2='"+ry+"' stroke='var(--grid)'/>"+
-          "<circle cx='10' cy='"+(ry+11)+"' r='3.5' fill='"+COLORS[ci]+"'/>"+
-          "<text x='18' y='"+(ry+14)+"' style='fill:var(--ink);font-size:11px;font-weight:600'>"+esc(j.j.wo)+"</text>"+
-          "<text x='18' y='"+(ry+27)+"' style='fill:var(--muted);font-size:10px'>"+esc(j.j.product)+" · "+fmt(j.comp).slice(0,11)+"</text>";
+  var flowSteps=buildFlowOrder(r.st);
+  var byStep={};
+  flowSteps.forEach(function(p){byStep[p]=[]});
+  r.st.forEach(function(j){
+    j.segs.forEach(function(g){
+      if(!byStep[g.p])byStep[g.p]=[];
+      byStep[g.p].push({j:j,g:g});
+    });
   });
-  var H=y+r.st.length*ROW_H+8;
-  lab.innerHTML="<svg width='160' height='"+H+"'>"+labs+"</svg>";
+  var stepRows={};
+  flowSteps.forEach(function(p,idx){
+    var items=byStep[p]||[];
+    items.sort(function(a,b){return a.g.s-b.g.s});
+    var laneEnds=[];
+    items.forEach(function(it){
+      var placed=-1;
+      for(var k=0;k<laneEnds.length;k++){
+        if(laneEnds[k]<=it.g.s+1e-6){placed=k;break;}
+      }
+      if(placed<0){placed=laneEnds.length;laneEnds.push(0);}
+      laneEnds[placed]=it.g.t;
+      it.subLane=placed;
+    });
+    var nLanes=Math.max(1,laneEnds.length);
+    var rh=nLanes*LANE+GAP;
+    stepRows[p]={y:y,h:rh,items:items};
+    labs+="<line x1='0' x2='190' y1='"+y+"' y2='"+y+"' stroke='var(--grid)'/>"+
+          "<text x='8' y='"+(y+15)+"' style='fill:var(--ink);font-size:11.5px;font-weight:600'>"+(idx+1)+". "+esc(p)+"</text>";
+    if(items.length){
+      labs+="<text x='8' y='"+(y+27)+"' style='fill:var(--muted);font-size:10px'>"+items.length+" 片次</text>";
+    }
+    y+=rh;
+  });
+  var H=Math.max(y+8,80);
+  lab.innerHTML="<svg width='190' height='"+H+"'>"+labs+"</svg>";
   var s="<svg width='"+W+"' height='"+H+"'>"+
         "<defs><pattern id='hatch' width='6' height='6' patternTransform='rotate(45)' patternUnits='userSpaceOnUse'><line x1='0' y1='0' x2='0' y2='6' stroke='var(--axis)' stroke-width='1.5' opacity='.35'/></pattern></defs>";
   var hrStep=pph>=20?1:pph>=10?2:4;
@@ -819,17 +861,18 @@ function renderGantt(r){
     }
     s+="<line x1='"+x0+"' x2='"+x0+"' y1='0' y2='"+H+"' stroke='var(--axis)'/><text x='"+(x0+4)+"' y='13' style='fill:var(--ink2);font-weight:600'>"+fmt(d*1440).slice(0,5)+" 周"+wdays[dow]+"</text>";
   }
-  r.st.forEach(function(j,idx){
-    var ry=y+idx*ROW_H;
-    s+="<line x1='0' x2='"+W+"' y1='"+ry+"' y2='"+ry+"' stroke='var(--grid)'/>";
-    var totSteps=j.j.route.length;
-    j.segs.forEach(function(g){
-      var bx=(g.s-t1)*pxm, bw=Math.max(3,(g.t-g.s)*pxm), by=ry+7, bh=ROW_H-14;
-      var col=COLORS[g.step%COLORS.length];
-      var tipTxt="ERP: "+j.j.erp+"\n片号: "+j.j.wo+" ("+j.j.product+")\n工序 "+(g.step+1)+"/"+totSteps+": "+g.p+"\n时间: "+fmt(g.s)+" → "+fmt(g.t)+" ("+Math.round(g.t-g.s)+" 分钟)";
-      s+="<rect class='segbar' data-erp='"+esc(j.j.erp)+"' data-wo='"+esc(j.j.wo)+"' data-tip='"+esc(tipTxt)+"' x='"+bx+"' y='"+by+"' width='"+bw+"' height='"+bh+"' rx='3' fill='"+col+"'/>";
-      if(bw>=42){
-        s+="<text x='"+(bx+4)+"' y='"+(by+13)+"' style='fill:#fff;font-size:10px;pointer-events:none'>"+(g.step+1)+"."+esc(g.p.slice(0,Math.floor((bw-14)/7)))+"</text>";
+  flowSteps.forEach(function(p){
+    var row=stepRows[p];
+    s+="<line x1='0' x2='"+W+"' y1='"+row.y+"' y2='"+row.y+"' stroke='var(--grid)'/>";
+    row.items.forEach(function(it){
+      var j=it.j, g=it.g;
+      var ci=prodIndex(j.j.product)%COLORS.length;
+      var bx=(g.s-t1)*pxm, bw=Math.max(3,(g.t-g.s)*pxm), by=row.y+5+it.subLane*LANE, bh=LANE-3;
+      var tipTxt="ERP: "+j.j.erp+"\n片号: "+j.j.wo+" ("+j.j.product+")\n工序 "+(g.step+1)+"/"+j.j.route.length+": "+g.p+"\n时间: "+fmt(g.s)+" → "+fmt(g.t)+" ("+Math.round(g.t-g.s)+" 分钟)";
+      s+="<rect class='segbar' data-erp='"+esc(j.j.erp)+"' data-wo='"+esc(j.j.wo)+"' data-tip='"+esc(tipTxt)+"' x='"+bx+"' y='"+by+"' width='"+bw+"' height='"+bh+"' rx='2.5' fill='"+COLORS[ci]+"'/>";
+      if(bw>=44){
+        var shortWo=j.j.wo.length>12?j.j.wo.slice(-8):j.j.wo;
+        s+="<text x='"+(bx+3)+"' y='"+(by+10)+"' style='fill:#fff;font-size:9.5px;pointer-events:none'>"+esc(shortWo)+"</text>";
       }
     });
   });
@@ -844,7 +887,7 @@ function renderGantt(r){
     el.addEventListener("mousemove",function(ev){showTip(ev,el.getAttribute("data-tip"))});
     el.addEventListener("mouseleave",hideTip);
   });
-  $("legend").innerHTML="<span>色块按各产品 <b>Process Flow</b> 工序顺序着色（第 1 步 → 最后一步） · 灰斜纹为非工作时间</span>";
+  $("legend").innerHTML=M.products.map(function(p,i){return "<span><i class='pdot' style='background:"+COLORS[i%COLORS.length]+"'></i>"+esc(p.name)+"</span>"}).join("");
   markSel();
 }
 
