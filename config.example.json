@@ -1,0 +1,10 @@
+{
+  "MES_BASE": "http://192.168.88.10:88",
+  "MES_USER": "your_mes_username",
+  "MES_PASSWORD": "your_mes_password",
+  "MES_TOKEN": "",
+  "MES_TENANT_ID": "1",
+  "INTERVAL_SEC": 60,
+  "WEB_DIR": ".",
+  "CT3_DB_PATH": "../CT3 Equipment Time/output/ct3_planning_standard_time.sqlite"
+}

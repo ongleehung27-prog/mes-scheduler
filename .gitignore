@@ -1,0 +1,18 @@
+# Local credentials and runtime state
+config.json
+.env
+*.log
+*.pid
+*.tmp
+__pycache__/
+*.pyc
+.venv/
+
+# MES / CT3 data exports (company data, regenerated locally)
+mes_work_orders.csv
+schedule_input.csv
+mes_data.json
+mes_product_flows.json
+mes_step_times.json
+ct3_standard_times.json
+comparison_result.json
